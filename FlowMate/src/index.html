@@ -28,6 +28,12 @@ window.__errors = [];
 <script>
 {{JS}}
 </script>
-<script>FM.boot();</script>
+<script>
+/* the page as it was delivered, kept before the app changes the DOM: "Download FlowMate" saves it,
+   since a page opened from a file may not read its own file again. The page is read only up to
+   this script, so FM.boot() must stay in it: the saved copy then starts the app too */
+FM.pageSource = '<!doctype html>\n' + document.documentElement.outerHTML;
+FM.boot();
+</script>
 </body>
 </html>

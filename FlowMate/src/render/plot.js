@@ -249,7 +249,7 @@
       const p1 = toPx(L, Z.x1, 0);
       ctx.lineTo(p1[0], p1[1]);
       if (l.fill) { ctx.globalAlpha = 0.18; ctx.fillStyle = l.color; ctx.fill(); ctx.globalAlpha = 1; }
-      ctx.strokeStyle = l.color; ctx.lineWidth = l.fill ? 1.6 : 1.4;
+      ctx.strokeStyle = l.color; ctx.lineWidth = l.width || (l.fill ? 1.6 : 1.4);
       if (l.dash) ctx.setLineDash(l.dash);
       ctx.stroke();
       ctx.setLineDash([]);

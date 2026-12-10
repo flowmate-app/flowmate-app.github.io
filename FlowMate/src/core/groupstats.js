@@ -185,5 +185,39 @@
     return out;
   }
 
-  FM.groupStats = { run, describe, pText, stars };
+  /**
+   * Compact letter display (Piepho 2004, insert-and-absorb): conditions that share a letter are not
+   * significantly different; any two without a common letter are (adjusted P <= alpha).
+   * groups: the tested condition indices; means: per condition index; comparisons: every pair of them
+   * ({ a, b, p }). 'a' goes to the highest mean. → letters per condition index ('' when not tested).
+   */
+  function letters(n, tested, means, comparisons, alpha) {
+    alpha = alpha == null ? 0.05 : alpha;
+    const out = new Array(n).fill('');
+    if (!tested.length) return out;
+    // columns: sets of conditions that may share a letter; start with all of them together
+    let cols = [new Set(tested)];
+    comparisons.filter(c => c.p <= alpha).forEach(({ a, b }) => {
+      const next = [];
+      cols.forEach(s => {
+        if (s.has(a) && s.has(b)) {
+          const x = new Set(s); x.delete(a);
+          const y = new Set(s); y.delete(b);
+          next.push(x, y);
+        } else next.push(s);
+      });
+      // absorb: a column inside another adds nothing
+      cols = next.filter((s, i) => !next.some((o, j) => j !== i && o.size >= s.size && Array.from(s).every(v => o.has(v)) && (o.size > s.size || j < i)));
+    });
+    // letters run from the highest mean down: a column's place is set by its best condition
+    const order = tested.slice().sort((i, j) => (means[j] - means[i]) || (i - j));
+    const rank = new Map(order.map((g, k) => [g, k]));
+    const first = s => Math.min(...Array.from(s).map(g => rank.get(g)));
+    cols.sort((x, y) => first(x) - first(y) || x.size - y.size);
+    const name = k => (k < 26 ? String.fromCharCode(97 + k) : String.fromCharCode(97 + Math.floor(k / 26) - 1) + String.fromCharCode(97 + (k % 26)));
+    cols.forEach((s, k) => s.forEach(g => { out[g] += name(k); }));
+    return out;
+  }
+
+  FM.groupStats = { run, describe, pText, stars, letters };
 })(FM);

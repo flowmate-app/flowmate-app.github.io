@@ -710,6 +710,30 @@ test('qtukey inverts ptukey (reference: scipy studentized_range.ppf)', () => {
   assert(Number.isNaN(FM.inference.qtukey(1.2, 3, 10)), 'p outside (0,1) is NaN');
 });
 
+test('letters: conditions sharing a letter are not different; a goes to the highest mean', () => {
+  const L = FM.groupStats.letters;
+  const cmp = (pairs, sig) => pairs.map(([a, b]) => ({ a, b, p: sig.some(s => (s[0] === a && s[1] === b) || (s[0] === b && s[1] === a)) ? 0.01 : 0.4 }));
+  const all4 = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+  // nothing differs: one letter for all
+  eq(L(4, [0, 1, 2, 3], [4, 3, 2, 1], cmp(all4, [])).join(','), 'a,a,a,a');
+  // everything differs: a letter each, a for the highest mean
+  eq(L(4, [0, 1, 2, 3], [1, 4, 2, 3], cmp(all4, all4)).join(','), 'd,a,c,b');
+  // the textbook chain: means falling 0 > 1 > 2 > 3; only neighbours alike
+  eq(L(4, [0, 1, 2, 3], [4, 3, 2, 1], cmp(all4, [[0, 2], [0, 3], [1, 3]])).join(','), 'a,ab,bc,c');
+  // a condition not tested gets no letter
+  eq(L(3, [0, 2], [5, 9, 1], cmp([[0, 2]], [[0, 2]])).join(','), 'a,,b');
+  // every rule holds on a larger case: sharing a letter <=> not significant
+  const n = 6, means = [6, 5, 4, 3, 2, 1], pairs = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]);
+  const sig = pairs.filter(([i, j]) => j - i >= 2 && (i + j) % 3 !== 0);
+  const out = L(n, [0, 1, 2, 3, 4, 5], means, cmp(pairs, sig));
+  pairs.forEach(([i, j]) => {
+    const share = Array.from(out[i]).some(ch => out[j].includes(ch));
+    const s = sig.some(x => x[0] === i && x[1] === j);
+    assert(share === !s, i + ' vs ' + j + ': ' + out[i] + ' / ' + out[j] + (s ? ' differ' : ' alike'));
+  });
+});
+
 test('stars: GraphPad scale on the boundaries, APA and NEJM stop at three', () => {
   const A = FM.analysis;
   eq(A.stars(0.05), '*', 'p = 0.05 is significant (≤)');
@@ -732,4 +756,95 @@ test('p-values are printed the way each style prints them', () => {
   eq(A.fmtPpub(0.0004, 'nejm'), '<0.001');
   eq(A.fmtPpub(0.01234, 'apa'), '.012');
   eq(A.fmtPpub(0.0004, 'apa'), '<.001');
+});
+
+test('axis 99%: both axes at once — smallest event at the corner, the largest 1% inside the edge', () => {
+  const data = { A: Float32Array.from([10, 20, 30, 110]), B: Float32Array.from([1, 10, 100, 1000]), C: Float32Array.from([-50, 5, 2e3, 9e4]) };
+  const specs = { A: { type: 'lin', min: 0, max: 1 }, B: { type: 'log', min: 1, max: 10 }, C: { type: 'logicle', T: 262144, W: 0.5, M: 4.5, A: 0, own: true } };
+  const ws = { samples: [{ key: 's1', data }, { key: 's2', data: { A: Float32Array.from([-1000, 5000]) } }],
+    wellInfo: k => ({ excluded: k === 's2' }), indices: s => Uint32Array.from(s.data.A.map((_, i) => i)), viewScale: (pop, p) => specs[p] };
+  const near = (a, b, m) => assert(Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(b)), m + ': ' + a + ' vs ' + b);
+  // linear × log: the ranges alone do it
+  let r = FM.autofit.fitCorner(ws, null, ['A', 'B'], 0.01);
+  near(r.specs.A.min, 10, 'lin starts at the smallest event'); near(r.specs.A.max, 10 + 100 * 1.01, 'lin ends 1% past the largest');
+  near(r.specs.B.min, 1, 'log starts at the smallest event'); near(Math.log10(r.specs.B.max), 3 * 1.01, 'log: 1% of the decades shown');
+  eq(r.win, null);
+  // logicle: top at the largest event, a window from the smallest one (on the plot)
+  r = FM.autofit.fitCorner(ws, null, ['A', 'C'], 0.01);
+  near(r.specs.C.T, 9e4, 'logicle top'); assert(r.specs.C.own, 'keeps the plot’s own transform');
+  const sc = FM.transforms.makeScale(r.specs.C), t0 = sc.fwd(-50), t1 = sc.fwd(9e4);
+  near(r.win.x0, 0, 'lin axis needs no window'); near(r.win.y0, t0, 'window starts at the smallest event'); near(r.win.y1, t0 + (t1 - t0) * 1.01, 'and ends 1% past the largest');
+  eq(FM.autofit.fitCorner(ws, null, ['Z'], 0.01), null);
+});
+
+test('draw the scale: a box drawn on the plot becomes its axes, on every kind of scale', () => {
+  const specs = { A: { type: 'lin', min: 0, max: 1000 }, B: { type: 'log', min: 1, max: 1e4 }, C: { type: 'logicle', T: 262144, W: 0.5, M: 4.5, A: 0 } };
+  const ws = { viewScale: (pop, p) => specs[p] };
+  const near = (a, b, m) => assert(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), m + ': ' + a + ' vs ' + b);
+  // lin × log: the box's values become the ranges
+  let r = FM.autofit.scaleToBox(ws, null, ['A', 'B'], { x0: 0.25, x1: 0.5, y0: 0.5, y1: 0.75 });
+  near(r.specs.A.min, 250, 'lin bottom'); near(r.specs.A.max, 500, 'lin top');
+  near(r.specs.B.min, 100, 'log bottom'); near(r.specs.B.max, 1000, 'log top');
+  eq(r.win, null);
+  // the box may be drawn either way round
+  r = FM.autofit.scaleToBox(ws, null, ['A'], { x0: 0.5, x1: 0.25, y0: 0, y1: 1 });
+  near(r.specs.A.min, 250, 'reversed'); near(r.specs.A.max, 500, 'reversed');
+  // logicle: the top moves to the box, and a zoom window shows exactly the box's values
+  const sc0 = FM.transforms.makeScale(specs.C), lo = sc0.inv(0.4), hi = sc0.inv(0.8);
+  r = FM.autofit.scaleToBox(ws, null, ['A', 'C'], { x0: 0, x1: 1, y0: 0.4, y1: 0.8 });
+  near(r.specs.C.T, hi, 'logicle top');
+  const sc = FM.transforms.makeScale(r.specs.C);
+  near(sc.inv(r.win.y0), lo, 'window bottom at the box'); near(sc.inv(r.win.y1), hi, 'window top at the box');
+  near(r.win.x0, 0, 'lin needs no window'); near(r.win.x1, 1, 'lin needs no window');
+  eq(FM.autofit.scaleToBox(ws, null, ['A'], { x0: 0.3, x1: 0.3, y0: 0, y1: 1 }), null);
+});
+
+test('one scale for every plot: each view of the channel takes it, later plots start from it, one undo', () => {
+  const ws = new FM.Workspace();
+  ws.addSamples(FM.synth.demoPlate(300));
+  const p = FM.presets.byId('phagocytosis');
+  FM.presets.apply(ws, p, { mapping: FM.presets.autoMap(p, ws.paramNames()), layout: true, replace: true });
+  const cells = ws.popIdByName('THP Cells'), singles = ws.popIdByName('Singles');
+  ws.setView(null, { x: 'FSC-A', y: 'SSC-A' });
+  ws.setView(cells, { x: 'SSC-A', y: 'FSC-A', zoom: { x: 'SSC-A', y: 'FSC-A', win: { x0: 0.2, x1: 0.6, y0: 0.1, y1: 0.5 } } });
+  ws.viewScale(null, 'SSC-A'); ws.viewScale(cells, 'SSC-A');
+  const fsc = JSON.stringify(ws.viewScale(cells, 'FSC-A')), before = JSON.stringify(ws.doc);
+  const s = { type: 'lin', min: 0, max: 1e6 };
+  ws.useScaleEverywhere('SSC-A', s, null);
+  eq(JSON.stringify(ws.viewScale(null, 'SSC-A')), JSON.stringify(s), 'all events');
+  eq(JSON.stringify(ws.viewScale(cells, 'SSC-A')), JSON.stringify(s), 'THP Cells');
+  eq(JSON.stringify(ws.viewScale(singles, 'SSC-A')), JSON.stringify(s), 'a plot never shown before starts from it');
+  const z = ws.view(cells).zoom;
+  assert(z && z.win.x0 === 0 && z.win.x1 === 1 && z.win.y0 === 0.1 && z.win.y1 === 0.5, 'its zoom on SSC-A is gone, on FSC-A kept: ' + JSON.stringify(z));
+  eq(JSON.stringify(ws.viewScale(cells, 'FSC-A')), fsc, 'other channels untouched');
+  // a logicle axis: the shown part travels as a zoom
+  ws.useScaleEverywhere('SSC-A', { type: 'logicle', T: 262144, W: 0.5, M: 4.5, A: 0 }, [0.3, 0.9]);
+  const z2 = ws.view(cells).zoom;
+  assert(z2 && z2.win.x0 === 0.3 && z2.win.x1 === 0.9, 'the zoom on that axis: ' + JSON.stringify(z2));
+  ws.undo(); ws.undo();
+  eq(JSON.stringify(ws.doc), before, 'undo restores everything');
+});
+
+test('python export: a readable FlowKit script with every gate, scale and statistic', () => {
+  const ws = new FM.Workspace();
+  ws.addSamples(FM.synth.demoPlate(400));
+  const p = FM.presets.byId('phagocytosis');
+  FM.presets.apply(ws, p, { mapping: FM.presets.autoMap(p, ws.paramNames()), layout: true, replace: true });
+  const cells = ws.popIdByName('THP Cells');
+  ws.addGate({ name: 'Bright', parent: cells, type: 'range', x: 'FL1-H', y: null, xScale: ws.scaleSpec('FL1-H'), range: { lo: 1000, hi: null } });
+  const t = ws.addTable('Readout');
+  ws.addTableColumns(t, [{ pop: cells, stat: 'count' }, { pop: cells, stat: 'median', param: 'FL1-H' }]);
+  const ids = ws.table(t).columns.map(c => c.id);
+  ws.addTableColumns(t, [{ kind: 'formula', name: 'Ratio', expr: FM.formula.toStored('B / A - (A - 2) ^ 2', ids).src }]);
+  const r = FM.pyexport.exportPython(ws, { date: '2026-01-01' });
+  const code = r.code;
+  assert(/^#!\/usr\/bin\/env python3/.test(code), 'a script');
+  ['import flowkit as fk', 'FCS_FOLDER = r"', '# 1. Settings', '# 5. Gates', '# 7. Statistics', 'pip install flowkit pandas',
+    'add(fk.gates.RectangleGate("Bright"', 'parent="THP Cells")', 'populations.csv', 'readout.csv'].forEach(s => assert(code.includes(s), 'has ' + s));
+  assert(code.includes('table["Ratio"] = finite(B / A - (A - 2) ** 2)'), 'formula by letters, with only the brackets it needs');
+  assert(ws.samples.every(s => code.includes(JSON.stringify(s.name))), 'every file listed');
+  // the Python transforms match FlowMate's scales
+  eq(FM.pyexport.transformCode({ type: 'logicle', T: 262144, W: 0.5, M: 4.5, A: 0 }), 'fk.transforms.LogicleTransform(param_t=262144, param_w=0.5, param_m=4.5, param_a=0)');
+  eq(FM.pyexport.transformCode({ type: 'lin', min: 0, max: 1 }), null);
+  eq(r.warnings.length, 0);
 });

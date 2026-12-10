@@ -102,6 +102,8 @@
       body.appendChild(fields);
       body.appendChild(h('div.row.axis-actions',
         h('button.btn.sm.primary', { 'data-tip': 'Frame this axis on the events in ' + W.popName(popId), on: { click: () => { W.refitView(popId, [param]); draw(); } } }, 'Fit to population'),
+        FM.scaleEverywhere ? h('button.btn.sm.axis-every', { 'data-tip': 'Every plot of ' + param + ' gets the range shown here — and plots shown later start with it',
+          on: { click: () => { FM.scaleEverywhere(popId, param); FM.dom.toast(param + ' scale is now the same in every plot'); draw(); } } }, 'Use in every plot') : null,
         spec.type === 'logicle' ? h('button.btn.sm', { 'data-tip': 'W from the 5th percentile of negative values (Parks et al.)', on: { click: () => {
           setRange({ W: T.autoLogicleW(FM.autofit.pooled(W, popId, param), spec.T, spec.M) });
         } } }, 'Auto W') : null));

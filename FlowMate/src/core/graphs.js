@@ -2,7 +2,7 @@
  *
  *   doc.graphs = [{ id, name, src: { table, col }, kind: 'bar'|'dot'|'box'|'paired',
  *                   error: 'sd'|'sem', groups: [groupId] | null (every condition), compare: 'all'|'control'|'none',
- *                   control: groupId, pairBy: 'order'|'row'|'col', showNs, showValues, pText: 'stars'|'exact', yLabel,
+ *                   control: groupId, pairBy: 'order'|'row'|'col', showNs, showValues, pText: 'stars'|'exact'|'letters', yLabel,
  *                   unit: 'well' | 'cell' }]
  *
  * compute() turns one into what the view shows: the chart model (render/statchart.js) and the
@@ -164,8 +164,18 @@
     const stats = FM.groupStats.run({ groups: statGroups, paired, nested, compare: g.compare === 'control' && ci < 0 ? 'none' : g.compare, control: Math.max(0, ci) });
     if (g.compare === 'control' && ci < 0) notes.push('Pick the condition to compare against.');
     const yLabel = g.yLabel || label;
+    // letters need every pair compared; otherwise the graph keeps its brackets
+    let pText = g.pText;
+    let letters = null;
+    if (pText === 'letters') {
+      if (g.compare !== 'all') { pText = 'stars'; notes.push('Letters need every pair of conditions compared — set “compare” to all pairs.'); }
+      else {
+        const tested = Array.from(new Set(stats.comparisons.flatMap(x => [x.a, x.b])));
+        letters = FM.groupStats.letters(shown.length, tested, stats.summary.map(s => s.mean), stats.comparisons);
+      }
+    }
     const model = {
-      title: g.name || '', yLabel, kind: g.kind, error: g.error, showNs: !!g.showNs, showValues: !!g.showValues, pText: g.pText, sets, comparisons: stats.comparisons,
+      title: g.name || '', yLabel, kind: g.kind, error: g.error, showNs: !!g.showNs, showValues: !!g.showValues, pText, letters, sets, comparisons: stats.comparisons,
       groups: shown.map((e, i) => ({ name: e.group.name, color: e.group.color,
         values: e.rows.filter(r => finite(r.value)).map(r => ({ v: r.value, label: r.name })), summary: stats.summary[i] })),
     };

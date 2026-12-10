@@ -249,5 +249,5 @@
     return { order: out, cyclic };
   }
 
-  FM.formula = { letter, index, toStored, toText, compile, order, FUNCTIONS: KNOWN_FNS };
+  FM.formula = { letter, index, toStored, toText, compile, order, parse, FUNCTIONS: KNOWN_FNS };
 })(FM);

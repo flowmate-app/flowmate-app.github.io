@@ -53,7 +53,7 @@
   /** model: { sample, popId, x, y|null } */
   PV.set = function (model) {
     const k = model ? (model.popId || 'root') + '|' + model.x + '|' + (model.y || '') : '';
-    if (k !== this._modelKey) { this.liveZoom = null; this._zoomTouched = false; this._modelKey = k; }
+    if (k !== this._modelKey) { this.liveZoom = null; this._zoomTouched = false; this._modelKey = k; if (this.scaleBox) this.endScaleBox(); }
     this.model = model;
     this.render();
   };
@@ -148,7 +148,7 @@
         sample: m.sample, idx: ws.indices(m.sample, m.popId), x: m.x, y: m.y, xSpec, ySpec,
         xLabel: ws.paramLabel(m.x), yLabel: m.y ? ws.paramLabel(m.y) : '', cmap: FM.ui.cmap, dotScale: FM.ui.dotScale, noTitles: !this.opts.card,
         histColor: overlayWells.length ? col : null,
-        overlays: overlayWells.map((s, i) => ({ sample: s, idx: ws.indices(s, m.popId), color: col, dash: [[6, 3], [2, 2], [9, 3, 2, 3]][i % 3], key: s.key })),
+        overlays: (cols => overlayWells.map((s, i) => ({ sample: s, idx: ws.indices(s, m.popId), color: cols[i], width: 2, key: s.key })))(PV.overlayColors(overlayWells.length, col)),
       };
       P.render(this.dataCv, this.L, this.plotModel);
     }
@@ -166,12 +166,32 @@
     this.zoomEl.querySelector('.zoom-level').textContent = win ? lvl.toFixed(lvl < 10 ? 1 : 0) + '×' : '';
   };
 
-  PV.overlaySamples = function () {
-    const ws = FM.ws, s = this.model.sample;
-    const g = ws.groupOf(s.key);
-    const pool = g ? ws.samplesIn(g.id) : ws.samples;
-    return pool.filter(o => o.key !== s.key).slice(0, 7);
+  /** Distinct colours for overlaid wells, in the order they were picked (the plotted well is filled). */
+  PV.OVERLAY_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#c2255c', '#f59f00', '#0c8599', '#7048e8', '#5c940d', '#862e9c', '#495057'];
+  PV.OVERLAY_MAX = PV.OVERLAY_COLORS.length;
+  /** Overlay colours for `n` wells, leaving out the ones close to `avoid` (the filled well's colour). */
+  PV.overlayColors = function (n, avoid) {
+    const hex = c => { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(c || ''); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)) : null; };
+    const a = hex(avoid);
+    const near = c => { const b = hex(c); return a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 110; };
+    const far = PV.OVERLAY_COLORS.filter(c => !near(c));
+    const pal = far.length >= Math.min(n, 6) ? far.concat(PV.OVERLAY_COLORS.filter(near)) : PV.OVERLAY_COLORS;
+    return Array.from({ length: n }, (_, i) => pal[i % pal.length]);
   };
+  PV.overlayColor = i => PV.OVERLAY_COLORS[i % PV.OVERLAY_COLORS.length];
+
+  /** The wells overlaid on `sample`'s histogram: the ones picked (FM.ui.overlayKeys), or by default
+   *  the other wells of its condition. The plotted well itself is never in the list. */
+  PV.overlayList = function (sample) {
+    const ws = FM.ws;
+    if (Array.isArray(FM.ui.overlayKeys)) {
+      return FM.ui.overlayKeys.map(k => ws.sample(k)).filter(o => o && o.key !== sample.key).slice(0, PV.OVERLAY_MAX);
+    }
+    const g = ws.groupOf(sample.key);
+    const pool = g ? ws.samplesIn(g.id) : ws.samples;
+    return pool.filter(o => o.key !== sample.key && !ws.wellInfo(o.key).excluded).slice(0, 7);
+  };
+  PV.overlaySamples = function () { return PV.overlayList(this.model.sample); };
 
   /** Legend for histogram overlays, top right of the plot. */
   PV.drawOverlayLegend = function (ctx) {
@@ -181,13 +201,14 @@
     const rows = [{ label: this.model.sample.well || this.model.sample.name, fill: true, color: pm.histColor }]
       .concat(pm.overlays.map(o => ({ label: o.sample.well || o.sample.name, dash: o.dash, color: o.color })));
     ctx.save();
-    ctx.font = '11px ' + th.mono;
-    const w = 88, h = rows.length * 16 + 8, x = L.x1 - w - 8, y = L.y0 + 8;
+    ctx.font = '600 11px ' + th.mono;
+    const tw = Math.max.apply(null, rows.map(r => ctx.measureText(r.label + (r.fill ? ' ●' : '')).width));
+    const w = Math.ceil(tw) + 46, h = rows.length * 17 + 8, x = L.x1 - w - 8, y = L.y0 + 38;   // below the zoom buttons
     ctx.globalAlpha = 0.92; ctx.fillStyle = th.tagBg; P.roundRect(ctx, x, y, w, h, 4); ctx.fill(); ctx.globalAlpha = 1;
     ctx.strokeStyle = th.frame; ctx.lineWidth = 0.6; P.roundRect(ctx, x, y, w, h, 4); ctx.stroke();
     rows.forEach((r, i) => {
-      const yy = y + 12 + i * 16;
-      ctx.strokeStyle = r.color; ctx.lineWidth = r.fill ? 3 : 1.6; ctx.setLineDash(r.dash || []);
+      const yy = y + 12 + i * 17;
+      ctx.strokeStyle = r.color; ctx.lineWidth = r.fill ? 4 : 2.5; ctx.setLineDash(r.dash || []);
       ctx.beginPath(); ctx.moveTo(x + 8, yy); ctx.lineTo(x + 30, yy); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = th.text; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -283,7 +304,9 @@
     if (selItem && FM.ui.tool === 'select') {
       const o = selItem.outline;
       let handles = [];
-      if (o.type === 'polygon') handles = o.verts;
+      if (o.type === 'polygon') handles = selItem.gate.shape === 'parallelogram' && o.verts.length === 4
+        ? o.verts.concat(o.verts.map((p, i) => { const q = o.verts[(i + 1) % 4]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }))
+        : o.verts;
       else if (o.type === 'quad') handles = [o.center];
       else if (o.type === 'rect') handles = o.pts;
       else if (o.type === 'range') { const yb = L.y0 + 18; handles = [[o.x0, (yb + L.y1) / 2], [o.x1, (yb + L.y1) / 2]]; }
@@ -295,6 +318,122 @@
     this.drawDraft(ctx);
     this.drawSuggestion(ctx, xSpec, ySpec);
     this.drawOverlayLegend(ctx);
+    this.drawScaleBox(ctx);
+  };
+
+  // ------------------------------------------------------------ scale box
+  /*
+   * Draw the scale: drag a box on the plot, adjust it like a gate (its edges and corners resize
+   * it, inside moves it), and the owner sets the axes to it (FM.autofit.scaleToBox). The box is
+   * kept in plot units { x0, x1, y0, y1 }; a histogram's spans the full height.
+   * onChange(rect | null) hears where the box is on screen (null: none drawn yet), on every redraw.
+   */
+  PV.startScaleBox = function (onChange) {
+    this.cancelDraft();
+    this.scaleBox = { box: null, onChange };
+    this.overCv.style.cursor = 'crosshair';
+    this.drawOverlay();
+  };
+  PV.endScaleBox = function () {
+    const sb = this.scaleBox;
+    this.scaleBox = null;
+    if (this.drag && this.drag.kind === 'scalebox') this.drag = null;
+    this.overCv.style.cursor = 'default';
+    this.drawOverlay();
+    return sb ? sb.box : null;
+  };
+  /** The box on screen: { l, r, t, b } in canvas pixels. */
+  PV.scaleBoxRect = function () {
+    const sb = this.scaleBox, L = this.L;
+    if (!sb || !sb.box || !L) return null;
+    const a = P.toPx(L, sb.box.x0, sb.box.y0), c = P.toPx(L, sb.box.x1, sb.box.y1);
+    return { l: Math.min(a[0], c[0]), r: Math.max(a[0], c[0]), t: Math.min(a[1], c[1]), b: Math.max(a[1], c[1]) };
+  };
+  const SB_NEAR = 7;
+  /** What a press at (px, py) would do to the box: resize by some edges, move it, or null (a new box). */
+  PV._sbHit = function (px, py) {
+    const r = this.scaleBoxRect();
+    if (!r) return null;
+    const hist = !this.model.y;
+    if (px < r.l - SB_NEAR || px > r.r + SB_NEAR || py < r.t - SB_NEAR || py > r.b + SB_NEAR) return null;
+    const ed = { l: Math.abs(px - r.l) < SB_NEAR, r: Math.abs(px - r.r) < SB_NEAR, t: !hist && Math.abs(py - r.t) < SB_NEAR, b: !hist && Math.abs(py - r.b) < SB_NEAR };
+    if (ed.l && ed.r) ed[Math.abs(px - r.l) < Math.abs(px - r.r) ? 'r' : 'l'] = false;
+    if (ed.t && ed.b) ed[Math.abs(py - r.t) < Math.abs(py - r.b) ? 'b' : 't'] = false;
+    if (ed.l || ed.r || ed.t || ed.b) return { kind: 'edge', ed };
+    return px > r.l && px < r.r && py > r.t && py < r.b ? { kind: 'move' } : null;
+  };
+  PV._sbCursor = function (hit) {
+    if (!hit) return 'crosshair';
+    if (hit.kind === 'move') return 'move';
+    const e = hit.ed;
+    if ((e.l && e.t) || (e.r && e.b)) return 'nwse-resize';
+    if ((e.r && e.t) || (e.l && e.b)) return 'nesw-resize';
+    return e.l || e.r ? 'ew-resize' : 'ns-resize';
+  };
+  PV._sbDown = function (e, px, py) {
+    const sb = this.scaleBox, hist = !this.model.y, w = this.L.win || P.FULL;
+    const [tx, ty] = this.toDisplay(px, py);
+    let mode = this._sbHit(px, py);
+    if (!mode) {
+      if (!this.inPlot(px, py)) return;
+      sb.box = { x0: tx, x1: tx, y0: hist ? w.y0 : ty, y1: hist ? w.y1 : ty };
+      mode = { kind: 'new', a: [tx, ty] };
+    }
+    this.drag = { kind: 'scalebox', mode, start: [tx, ty], orig: Object.assign({}, sb.box) };
+    this.capture(e);
+    this.drawOverlay();
+  };
+  PV._sbMove = function (tx, ty) {
+    const d = this.drag, o = d.orig, hist = !this.model.y;
+    const cl = v => Math.max(-0.5, Math.min(1.5, v));
+    tx = cl(tx); ty = cl(ty);
+    const dx = tx - d.start[0], dy = hist ? 0 : ty - d.start[1];
+    let b;
+    if (d.mode.kind === 'new') {
+      const a = d.mode.a;
+      b = { x0: Math.min(a[0], tx), x1: Math.max(a[0], tx), y0: hist ? o.y0 : Math.min(a[1], ty), y1: hist ? o.y1 : Math.max(a[1], ty) };
+    } else if (d.mode.kind === 'move') {
+      b = { x0: o.x0 + dx, x1: o.x1 + dx, y0: o.y0 + dy, y1: o.y1 + dy };
+    } else {
+      const ed = d.mode.ed;
+      b = Object.assign({}, o);
+      if (ed.l) b.x0 = o.x0 + dx;
+      if (ed.r) b.x1 = o.x1 + dx;
+      if (ed.b) b.y0 = o.y0 + dy;
+      if (ed.t) b.y1 = o.y1 + dy;
+      b = { x0: Math.min(b.x0, b.x1), x1: Math.max(b.x0, b.x1), y0: Math.min(b.y0, b.y1), y1: Math.max(b.y0, b.y1) };
+    }
+    this.scaleBox.box = b;
+    this.drawOverlay();
+  };
+  PV._sbUp = function () {
+    this.drag = null;
+    const r = this.scaleBoxRect();
+    // a click, not a drag: no box
+    if (r && (r.r - r.l < 6 || (this.model.y && r.b - r.t < 6))) this.scaleBox.box = null;
+    this.drawOverlay();
+  };
+  PV.drawScaleBox = function (ctx) {
+    const sb = this.scaleBox;
+    if (!sb) return;
+    const r = this.scaleBoxRect(), L = this.L;
+    if (r) {
+      const th = P.theme();
+      ctx.save();
+      // what the plot will show stays bright; the rest is dimmed
+      ctx.beginPath();
+      ctx.rect(L.x0, L.y0, L.x1 - L.x0, L.y1 - L.y0);
+      ctx.rect(r.l, r.t, r.r - r.l, r.b - r.t);
+      ctx.fillStyle = document.documentElement.dataset.theme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(30,30,60,0.16)';
+      ctx.fill('evenodd');
+      ctx.strokeStyle = th.gateSel; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t);
+      ctx.setLineDash([]);
+      const mx = (r.l + r.r) / 2, my = (r.t + r.b) / 2;
+      P.drawHandles(ctx, this.model.y ? [[r.l, r.t], [r.r, r.t], [r.r, r.b], [r.l, r.b], [mx, r.t], [r.r, my], [mx, r.b], [r.l, my]] : [[r.l, my], [r.r, my]], -1);
+      ctx.restore();
+    }
+    if (sb.onChange) sb.onChange(r);
   };
 
   /**
@@ -357,6 +496,12 @@
     P.drawGates(ctx, L, items, { outlines: false });
   };
 
+  /** A parallelogram draft's corners: A, B (the first side), the pointer, and A + (pointer − B). */
+  function paraCorners(d) {
+    const [a, b] = d.pts, c = d.cursor || b;
+    return [a, b, c, [a[0] + c[0] - b[0], a[1] + c[1] - b[1]]];
+  }
+
   PV.drawDraft = function (ctx) {
     const d = this.draft, L = this.L;
     if (!d) return;
@@ -376,6 +521,15 @@
         ctx.beginPath(); ctx.arc(q[0], q[1], i === 0 ? 5 : 3, 0, Math.PI * 2);
         if (i === 0 && d.pts.length >= 3 && d.nearFirst) { ctx.fill(); } else { ctx.fillStyle = th.tagBg; ctx.fill(); ctx.stroke(); ctx.fillStyle = th.gateSel; }
       });
+    } else if (d.type === 'para') {
+      // one side first (a line to the pointer), then the parallelogram that side makes with it
+      const pts = (d.pts.length < 2 ? [d.pts[0], d.cursor || d.pts[0]] : paraCorners(d)).map(p => P.toPx(L, p[0], p[1]));
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      if (pts.length > 2) { ctx.closePath(); ctx.globalAlpha = 0.08; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      pts.slice(0, d.pts.length < 2 ? 1 : 3).forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2); ctx.fillStyle = th.tagBg; ctx.fill(); ctx.stroke(); });
     } else if (d.type === 'rect' && d.b) {
       const a = P.toPx(L, d.a[0], d.a[1]), b = P.toPx(L, d.b[0], d.b[1]);
       ctx.globalAlpha = 0.08; ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
@@ -497,6 +651,7 @@
     const tool = FM.ui.tool;
     const [tx, ty] = this.toDisplay(px, py);
     this.overCv.focus({ preventScroll: true });
+    if (this.scaleBox) { this._sbDown(e, px, py); return; }
 
     if (tool === 'polygon' && this.model.y) {
       if (!this.inPlot(px, py)) return;
@@ -518,6 +673,20 @@
       const ids = FM.ws.addQuadrant({ parent: this.model.popId || null, x: this.model.x, y: this.model.y, xScale: xSpec, yScale: ySpec, cx, cy, scope: FM.newGateScope ? FM.newGateScope() : null });
       FM.setUI({ gateId: ids[1], tool: 'select' });
       FM.brand.sweep(this.host, { x: this.L.x0, y: this.L.y0, w: this.L.x1 - this.L.x0, h: this.L.y1 - this.L.y0 });
+      return;
+    }
+    if (tool === 'para' && this.model.y) {
+      // drag (or click, click) one side, then click where the opposite side should be
+      const p = [Math.max(0, Math.min(1, tx)), Math.max(0, Math.min(1, ty))];
+      const d = this.draft && this.draft.type === 'para' ? this.draft : null;
+      if (!d) {
+        if (!this.inPlot(px, py)) return;
+        this.draft = { type: 'para', pts: [p], cursor: p };
+        this.drag = { kind: 'draft' };
+        this.capture(e);
+      } else if (d.pts.length === 1) d.pts.push(p);
+      else { d.cursor = p; this.finishDraft(); return; }
+      this.drawOverlay();
       return;
     }
     if ((tool === 'rect' || tool === 'ellipse') && this.model.y) {
@@ -547,7 +716,7 @@
     const shared = FM.ws.gate(hit.gateId);
     // a well with its own version of this gate drags from where *it* sits, not the shared shape
     const g = this.resolved(shared);
-    if (e.altKey && hit.kind === 'vertex' && g.type === 'polygon') {
+    if (e.altKey && hit.kind === 'vertex' && g.type === 'polygon' && g.shape !== 'parallelogram') {
       if (g.verts.length > 3) this.applyGeometry(g.id, { verts: g.verts.filter((_, i) => i !== hit.vertex) }, { label: 'Remove vertex' });
       else FM.dom.toast('A polygon needs at least 3 points');
       return;
@@ -579,11 +748,23 @@
     const [tx, ty] = this.toDisplay(px, py);
     const tool = FM.ui.tool;
 
+    if (this.drag && this.drag.kind === 'scalebox') { this._sbMove(tx, ty); return; }
+    if (this.scaleBox && !this.drag) {
+      this.overCv.style.cursor = this._sbCursor(this._sbHit(px, py));
+      if (this.opts.onHover) this.opts.onHover(this.inPlot(px, py) ? this.dataOf(tx, ty) : null);
+      return;
+    }
     if (this.draft && this.draft.type === 'polygon') {
       this.draft.cursor = [tx, ty];
       const f = this.draft.pts[0] && P.toPx(this.L, this.draft.pts[0][0], this.draft.pts[0][1]);
       this.draft.nearFirst = f && this.draft.pts.length >= 3 && Math.hypot(px - f[0], py - f[1]) < 9;
       this.drawOverlay();
+      return;
+    }
+    if (this.draft && this.draft.type === 'para') {
+      this.draft.cursor = [Math.max(0, Math.min(1, tx)), Math.max(0, Math.min(1, ty))];
+      this.drawOverlay();
+      if (this.opts.onHover) this.opts.onHover(this.inPlot(px, py) ? this.dataOf(tx, ty) : null);
       return;
     }
     if (this.drag && this.drag.kind === 'draft') {
@@ -666,6 +847,31 @@
       // the centre handle follows the pointer; dragging a quadrant's body shifts the crosshair
       if (d.kind === 'vertex') g.quad = { cx: xs.inv(tx), cy: ys.inv(ty) };
       else g.quad = { cx: xs.inv(xs.fwd(d.orig.quad.cx) + dtx), cy: ys.inv(ys.fwd(d.orig.quad.cy) + dty) };
+    } else if (d.kind === 'vertex' && g.type === 'polygon' && g.shape === 'parallelogram' && g.verts.length === 4) {
+      // in the gate's own display space, where it is a parallelogram: a corner resizes it with
+      // the opposite corner fixed and the angles kept; a side's middle slides that side (tilt, width)
+      const gx = T.makeScale(g.xScale), gy = T.makeScale(g.yScale);
+      const toG = (x, y) => [gx.fwd(xs.inv(x)), gy.fwd(ys.inv(y))];
+      const G = d.orig.verts.map(v => [gx.fwd(v[0]), gy.fwd(v[1])]);
+      const q = toG(tx, ty), i = d.vertex;
+      if (i < 4) {
+        const o = G[(i + 2) % 4], n1 = (i + 1) % 4, n3 = (i + 3) % 4;
+        const u = [G[n1][0] - o[0], G[n1][1] - o[1]], v = [G[n3][0] - o[0], G[n3][1] - o[1]];
+        const det = u[0] * v[1] - u[1] * v[0];
+        if (Math.abs(det) > 1e-12) {
+          const r = [q[0] - o[0], q[1] - o[1]];
+          const a = (r[0] * v[1] - r[1] * v[0]) / det, b = (u[0] * r[1] - u[1] * r[0]) / det;
+          G[n1] = [o[0] + a * u[0], o[1] + a * u[1]];
+          G[n3] = [o[0] + b * v[0], o[1] + b * v[1]];
+          G[i] = [o[0] + a * u[0] + b * v[0], o[1] + a * u[1] + b * v[1]];
+        }
+      } else {
+        const k = i - 4, k2 = (k + 1) % 4, s = toG(d.start[0], d.start[1]);
+        const dx = q[0] - s[0], dy = q[1] - s[1];
+        G[k] = [G[k][0] + dx, G[k][1] + dy];
+        G[k2] = [G[k2][0] + dx, G[k2][1] + dy];
+      }
+      g.verts = G.map(p => [gx.inv(p[0]), gy.inv(p[1])]);
     } else if (d.kind === 'vertex') {
       const [sx, sy] = [snapT(tx), snapT(ty)];
       const nx = xs.inv(sx), ny = ys ? ys.inv(sy) : null;
@@ -754,6 +960,7 @@
   };
 
   PV.onUp = function (e) {
+    if (this.drag && this.drag.kind === 'scalebox') { this._sbUp(); return; }
     if (this.drag && this.drag.kind === 'pan') {
       const d = this.drag;
       this.drag = null;
@@ -765,6 +972,13 @@
     if (this.drag && this.drag.kind === 'draft') {
       this.drag = null;
       const d = this.draft;
+      if (d.type === 'para') {
+        // a drag drew the first side; a click leaves it to the next click
+        const a = P.toPx(this.L, d.pts[0][0], d.pts[0][1]), b = P.toPx(this.L, d.cursor[0], d.cursor[1]);
+        if (d.pts.length === 1 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 6) d.pts.push(d.cursor.slice());
+        this.drawOverlay();
+        return;
+      }
       if ((d.type === 'rect' || d.type === 'ellipse') && d.b && Math.abs(d.b[0] - d.a[0]) > 0.01 && Math.abs(d.b[1] - d.a[1]) > 0.01) this.finishDraft();
       else if (d.type === 'range' && d.b != null && Math.abs(d.b - d.a) > 0.005) this.finishDraft();
       else { this.draft = null; this.drawOverlay(); }
@@ -795,12 +1009,13 @@
 
   PV.onDbl = function (e) {
     const [px, py] = this.eventPos(e);
+    if (this.scaleBox) return;
     if (FM.ui.tool === 'polygon' && this.draft) { this.finishDraft(); return; }
     const hit = this.hitTest(px, py);
     if (!hit) return;
     const g = this.resolved(FM.ws.gate(hit.gateId));
     // double-click an edge of the selected polygon: insert a vertex there
-    if (g.type === 'polygon' && hit.gateId === FM.ui.gateId) {
+    if (g.type === 'polygon' && g.shape !== 'parallelogram' && hit.gateId === FM.ui.gateId) {
       const it = (this.items || []).find(i => i.id === g.id);
       const o = it && it.outline;
       if (o && !o.curved) {
@@ -850,6 +1065,13 @@
     if (d.type === 'polygon') {
       if (d.pts.length < 3) { FM.dom.toast('A polygon needs at least 3 points'); return false; }
       gate = { type: 'polygon', verts: d.pts.map(([tx, ty]) => this.dataOf(snapT(tx), snapT(ty))) };
+    } else if (d.type === 'para') {
+      const c = paraCorners(d), L = this.L;
+      const px = c.map(p => P.toPx(L, p[0], p[1]));
+      const area = Math.abs((px[1][0] - px[0][0]) * (px[2][1] - px[1][1]) - (px[1][1] - px[0][1]) * (px[2][0] - px[1][0]));
+      if (d.pts.length < 2 || area < 60) { FM.dom.toast('Drag one side, then move out to give the parallelogram its width'); return false; }
+      // no edge snapping: it would bend the sides
+      gate = { type: 'polygon', shape: 'parallelogram', verts: c.map(([tx, ty]) => this.dataOf(tx, ty)) };
     } else if (d.type === 'rect') {
       const a = [snapT(d.a[0]), snapT(d.a[1])], b = [snapT(d.b[0]), snapT(d.b[1])];
       const p = this.dataOf(a[0], a[1]), q = this.dataOf(b[0], b[1]);
@@ -894,4 +1116,5 @@
   PV.destroy = function () { if (this._ro) this._ro.disconnect(); this.wrap.remove(); };
 
   FM.PlotView = PlotView;
+  FM.overlays = { list: PV.overlayList, colors: PV.overlayColors, MAX: PV.OVERLAY_MAX };
 })(FM);

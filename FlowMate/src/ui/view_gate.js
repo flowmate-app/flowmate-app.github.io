@@ -75,6 +75,8 @@
     els.axisX = h('div.axis-float.x');
     els.axisY = h('div.axis-float.y');
     els.axisSwap = h('div.axis-float.swap');
+    els.axisCorner = h('div.axis-float.corner');
+    els.scaleBar = h('div.scale-bar');
     els.status = h('div.pv-status');
     els.wells = h('div.wells-body');
     els.wellsHead = h('div.panel-head');
@@ -85,17 +87,22 @@
     els.sheet = h('div.sheet');
     els.plotHost.appendChild(els.status);
     const plotPanel = els.plotPanel = h('section.plot-panel', els.toolbar, els.crumbs, els.guide, els.plotHost, els.sheet);
-    const treePanel = h('aside.panel.tree-panel',
+    const treePanel = h('aside.panel.tree-panel', panelSplitter('tree'),
       h('div.panel-head', h('h3', 'Populations'), h('span.grow'),
         h('button.btn.ghost.sm', { 'data-tip': 'And / Or / Not of populations — a Boolean gate', on: { click: () => FM.combineDialog(FM.ui.gateId ? [FM.ui.gateId] : []) } }, icon('layers'), 'Combine')),
       h('div.scroll', els.tree),
       h('div.tree-foot.muted.small', 'Click a gate to edit it · double-click to open the population inside it'));
-    const wellsPanel = h('aside.panel.wells-panel', els.wellsHead, h('div.scroll', els.wells));
+    const wellsPanel = h('aside.panel.wells-panel', panelSplitter('wells'), els.wellsHead, h('div.scroll', els.wells));
     els.stripScroll = h('div.strip-scroll', els.strip);
     const strip = els.stripEl = h('footer.strip' + (stripOpen ? '' : '.closed') + (FM.ui.bottomTab === 'table' ? '.tabled' : ''),
       els.stripHead, els.stripScroll, els.table);
 
-    root.appendChild(h('div.gate-wrap' + (FM.ui.focus ? '.focus' : ''), treePanel, plotPanel, wellsPanel, strip));
+    const wrap = h('div.gate-wrap' + (FM.ui.wellsClosed ? '.wells-closed' : '') + (FM.ui.treeClosed ? '.tree-closed' : ''), treePanel, plotPanel, wellsPanel, strip,
+      h('button.panel-open.wells-open', { 'data-tip': 'Show the wells panel', 'aria-label': 'Show the wells panel', on: { click: () => setPanelClosed('wells', false) } }, icon('left')),
+      h('button.panel-open.tree-open', { 'data-tip': 'Show the populations', 'aria-label': 'Show the populations', on: { click: () => setPanelClosed('tree', false) } }, icon('right')));
+    if (FM.ui.wellsW) wrap.style.setProperty('--wells-w', FM.ui.wellsW + 'px');
+    if (FM.ui.treeW) wrap.style.setProperty('--tree-w', FM.ui.treeW + 'px');
+    root.appendChild(wrap);
 
     pv = new FM.PlotView(els.plotHost, {
       onDrill: id => drill(id),
@@ -105,7 +112,7 @@
       suggestName: suggestName,
       onLayout: L => placeAxes(L),
     });
-    els.plotHost.append(els.axisX, els.axisY, els.axisSwap);
+    els.plotHost.append(els.axisX, els.axisY, els.axisSwap, els.axisCorner, els.scaleBar);
     thumbs = new Map();
     renderAll();
   }
@@ -115,6 +122,8 @@
     thumbQueue = [];
     if (pv) pv.destroy();
     FM.gateSheet.destroy();
+    scaling = null;
+    if (offer) { clearTimeout(offer.timer); offer = null; }
     pv = null; root = null; thumbs = new Map();
   }
 
@@ -159,7 +168,7 @@
 
   // ---------------------------------------------------------- worksheet
   const sheetMode = () => FM.ui.gateLayout === 'sheet';
-  function setLayout(v) { FM.ui.gateLayout = v; FM.savePrefs(); renderAll(); }
+  function setLayout(v) { if (scaling) endScaleBox(); FM.ui.gateLayout = v; renderAll(); }
   const sheetCtx = {
     axesOf: pid => { const v = W().view(pid); return v && v.x ? { x: v.x, y: v.y || null } : defaultAxes(pid); },
     // double-click a gate on a card: show the population inside it, on its own card
@@ -177,7 +186,11 @@
     created: (id, view) => { measuredSweep(); renamePopover(id, true, view); },
     gateMenu: (id, at) => gateMenu(id, at),
     suggestName: (g, model) => suggestName(g, model),
-    single: it => { W().setView(it.pop || null, { x: it.x, y: it.y || null }); FM.ui.gateLayout = 'single'; FM.savePrefs(); drill(it.pop || null); },
+    single: it => { W().setView(it.pop || null, { x: it.x, y: it.y || null }); if (scaling) endScaleBox(); FM.ui.gateLayout = 'single'; drill(it.pop || null); },
+    // Fit 99% and Draw on a card, as on the single plot
+    fit: (v, host) => { if (scaling) endScaleBox(); if (!fitPlot(W(), v.model, v)) toast('No events to fit in ' + W().popName(v.model.popId)); else offerEverywhere(v, host); },
+    draw: (v, host) => toggleScaleBox(v, host),
+    drawing: v => !!scaling && scaling.pv === v,
   };
   function renderSheet(m) {
     if (!els.plotPanel) return;
@@ -422,7 +435,7 @@
       on: { click: () => setTool(id) },
     }, icon(ic), h('span.tool-l', label));
     const tools = h('div.seg.tools', tb('select', 'pointer', 'Select', 'V', true), tb('polygon', 'polygon', 'Polygon', 'P', is2d),
-      tb('rect', 'rect', 'Rectangle', 'R', is2d), tb('ellipse', 'ellipse', 'Ellipse', 'E', is2d), tb('quad', 'quad', 'Quadrant', 'Q', is2d), tb('range', 'range', 'Range', 'H', !is2d));
+      tb('rect', 'rect', 'Rectangle', 'R', is2d), tb('para', 'para', 'Parallelogram', 'A', is2d), tb('ellipse', 'ellipse', 'Ellipse', 'E', is2d), tb('quad', 'quad', 'Quadrant', 'Q', is2d), tb('range', 'range', 'Range', 'H', !is2d));
 
     const params = ws.paramNames();
     const axisSel = (which) => {
@@ -461,7 +474,13 @@
       h('button.btn.ghost.sm.unmix-beta', { 'data-tip': 'Need to unmix your data? Compensation or spectral unmixing from your single-stain controls, or a matrix file', on: { click: () => FM.go('unmix') } },
         icon('spectrum'), h('span.ub-long', 'Need to unmix your data? Try the unmixing tool'), h('span.ub-short', 'Unmix'), h('span.beta', 'beta')),
     ]);
-    clear(els.axisX); clear(els.axisY); clear(els.axisSwap);
+    clear(els.axisX); clear(els.axisY); clear(els.axisSwap); clear(els.axisCorner);
+    els.axisCorner.appendChild(h('button.btn.sm.corner-fit', { 'data-tip': 'Fit both axes tightly to every event in ' + ws.popName(m.popId) + ': the smallest at this corner, the largest 1% inside the edge',
+      on: { click: () => fitToCorner(m) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        FM.dom.s('path', { d: 'M4 10V20H14M4 20L13 11M20 4v6M20 4h-6' })), 'Fit 99%'));
+    els.axisCorner.appendChild(h('button.btn.sm.corner-draw' + (scaling && scaling.pv === pv ? '.on' : ''), { 'data-tip': 'Draw the scale: drag a box around what the plot should show, adjust it, then OK',
+      on: { click: () => toggleScaleBox(pv, els.plotHost) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        FM.dom.s('path', { d: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' })), 'Draw'));
     FM.dom.append(els.axisX, [axisSel('x')]);
     FM.dom.append(els.axisY, [axisSel('y')]);
     els.axisSwap.appendChild(swap);
@@ -521,6 +540,172 @@
     }
   }
 
+  /** Frame both axes on every event of the plotted population: smallest value at the lower-left
+   *  corner, largest 1% inside the far edge (FM.autofit.fitCorner). */
+  function fitToCorner(m) {
+    const ws = W();
+    if (scaling) endScaleBox();
+    if (!fitPlot(ws, m, pv)) { toast('No events to fit in ' + ws.popName(m.popId)); return; }
+    if (suggestion) runSuggest();
+    offerEverywhere(pv, els.plotHost);
+  }
+
+  // ------------------------------------------------------------ draw the scale
+  // the plot being drawn on: the main one or a worksheet card ({ pv, host, bar })
+  let scaling = null;
+
+  /** Draw on plot view `v` (in element `host`): it takes a box drawn on it (PlotView.startScaleBox),
+   *  and OK sets both its axes to the box. A second click on Draw stops. */
+  function toggleScaleBox(v, host) {
+    v = v || pv; host = host || els.plotHost;
+    if (!v) return;
+    const again = scaling && scaling.pv === v;
+    if (scaling) endScaleBox();
+    if (again) return;
+    if (suggestion) dismissSuggestion();
+    if (FM.ui.tool !== 'select') setTool('select');
+    dropOffer();
+    const bar = barIn(host);
+    scaling = { pv: v, host, bar };
+    v.startScaleBox(r => placeScaleBar(r));
+    markDrawing();
+  }
+  /** The floating bar of a plot's host element: Draw's OK, then the "every plot" offer. */
+  function barIn(host) {
+    let bar = host === els.plotHost ? els.scaleBar : host.querySelector(':scope > .scale-bar');
+    if (!bar) { bar = h('div.scale-bar'); host.appendChild(bar); }
+    return bar;
+  }
+
+  // ------------------------------------------------------------ one scale for every plot
+  let offer = null;
+  function dropOffer() {
+    if (!offer) return;
+    clearTimeout(offer.timer);
+    if (!scaling || scaling.bar !== offer.bar) { clear(offer.bar); offer.bar.classList.remove('on'); offer.bar.dataset.has = ''; }
+    offer = null;
+  }
+  /** After a plot's scale was set (Fit 99%, Draw): offer it to every plot of the same channels. */
+  function offerEverywhere(v, host) {
+    dropOffer();
+    const m = v && v.model, L = v && v.L;
+    if (!m || !L) return;
+    const params = [m.x, m.y].filter(Boolean);
+    const bar = barIn(host);
+    clear(bar);
+    bar.dataset.has = '';
+    const use = ps => { dropOffer(); ps.forEach(p => scaleEverywhere(m.popId || null, p, v)); toast(ps.join(' and ') + (ps.length > 1 ? ' scales are' : ' scale is') + ' now the same in every plot'); };
+    FM.dom.append(bar, [h('span.small', 'Use in every plot:'),
+      params.map(p => h('button.btn.sm.primary.every-' + (p === m.x ? 'x' : 'y'), { 'data-tip': 'Every plot of ' + p + ' gets this range — and plots shown later start with it', on: { click: () => use([p]) } }, p)),
+      params.length > 1 ? h('button.btn.sm.every-both', { 'data-tip': 'Both axes in every plot', on: { click: () => use(params) } }, 'Both') : null,
+      h('button.btn.ghost.sm.icon', { 'aria-label': 'Close', 'data-tip': 'Only this plot', on: { click: dropOffer } }, icon('x'))]);
+    bar.classList.add('on');
+    bar.style.left = Math.round(Math.max(L.x0 + 2, (L.x0 + L.x1) / 2 - bar.offsetWidth / 2)) + 'px';
+    bar.style.top = Math.round(L.y0 + 8) + 'px';
+    offer = { bar, timer: setTimeout(dropOffer, 15000) };
+  }
+  /**
+   * The scale `param` has in the plot of population `popId`, in every plot: what that plot shows
+   * of the axis, its zoom included. `v`: the plot view showing it, found when not given.
+   */
+  function scaleEverywhere(popId, param, v) {
+    const ws = W();
+    const views = [pv].concat(Array.from(FM.gateSheet.views().values()).map(r => r.pv)).filter(p => p && p.model);
+    v = v || views.find(p => (p.model.popId || null) === (popId || null) && (p.model.x === param || p.model.y === param));
+    const spec = ws.viewScale(popId, param);
+    let a = null;
+    if (v) {
+      const w = v.currentWin();
+      if (w) a = v.model.x === param ? [w.x0, w.x1] : [w.y0, w.y1];
+      if (a && a[0] <= 1e-9 && a[1] >= 1 - 1e-9) a = null;
+    }
+    let s = spec;
+    // linear, log and arcsinh ranges take the zoom in; a logicle's bottom stays a zoom
+    if (a && (spec.type === 'lin' || spec.type === 'log' || spec.type === 'asinh')) {
+      const sc = FM.transforms.makeScale(spec);
+      s = Object.assign({}, spec, { min: sc.inv(a[0]), max: sc.inv(a[1]) });
+      a = null;
+    }
+    ws.useScaleEverywhere(param, s, a);
+    // plots on screen read their saved zoom again
+    views.forEach(p => { if (p.model.x === param || p.model.y === param) { p._zoomTouched = false; p.liveZoom = null; p.render(); } });
+  }
+  FM.scaleEverywhere = (popId, param) => scaleEverywhere(popId, param);
+
+  /** The Draw buttons show which plot is being drawn on. */
+  function markDrawing() {
+    if (els.axisCorner) { const b = els.axisCorner.querySelector('.corner-draw'); if (b) b.classList.toggle('on', !!scaling && scaling.pv === pv); }
+    if (els.sheet) els.sheet.querySelectorAll('.sheet-draw').forEach(b => b.classList.toggle('on', !!scaling && FM.gateSheet.viewOf(b.closest('.sheet-card')) === scaling.pv));
+  }
+  function endScaleBox() {
+    const s = scaling;
+    scaling = null;
+    if (s) {
+      if (s.pv.scaleBox) s.pv.endScaleBox();
+      clear(s.bar);
+      s.bar.classList.remove('on');
+    }
+    markDrawing();
+  }
+  /** Set the axes to the box drawn: the plot then shows just what was inside it. */
+  function applyScaleBox() {
+    if (!scaling || !scaling.pv.scaleBox || !scaling.pv.scaleBox.box) return;
+    const ws = W(), v = scaling.pv, m = v.model, scalingHost = scaling.host;
+    const r = FM.autofit.scaleToBox(ws, m.popId || null, [m.x, m.y].filter(Boolean), v.scaleBox.box);
+    endScaleBox();
+    if (!r) { toast('That box cannot be a scale here'); return; }
+    Object.keys(r.specs).forEach(p => ws.setViewRange(m.popId || null, p, r.specs[p]));
+    if (r.win) v.setWin(r.win); else v.resetZoom();
+    offerEverywhere(v, scalingHost);
+  }
+  /** The bar with OK: under the box once there is one, else a hint at the top of the plot. */
+  function placeScaleBar(r) {
+    if (!scaling) return;
+    const bar = scaling.bar, L = scaling.pv.L;
+    if (!L) return;
+    const has = !!r, small = L.x1 - L.x0 < 260;
+    if (bar.dataset.has !== String(has) || !bar.firstChild) {
+      clear(bar);
+      bar.dataset.has = String(has);
+      if (has) bar.append(
+        h('button.btn.sm.primary.scale-ok', { 'data-tip': 'Set the axes to this box (Enter)', on: { click: applyScaleBox } }, icon('check'), 'OK'),
+        h('button.btn.sm', { 'data-tip': 'Keep the scales as they are (Esc)', on: { click: endScaleBox } }, 'Cancel'));
+      else bar.append(
+        h('span.small', small ? 'Drag a box' : 'Drag a box around what the plot should show'),
+        h('button.btn.sm', { 'data-tip': 'Keep the scales as they are (Esc)', on: { click: endScaleBox } }, 'Cancel'));
+    }
+    bar.classList.add('on');
+    const hostH = scaling.host.getBoundingClientRect().height;
+    const bw = bar.offsetWidth, bh = bar.offsetHeight;
+    let x, y;
+    if (has) {
+      // under the box's lower-right corner, like a gate's label; inside it when the plot ends there
+      x = r.r - bw; y = r.b + 6;
+      if (y + bh > Math.min(L.y1 + 2, hostH - 4)) y = r.b - bh - 6;
+      x = Math.max(L.x0 + 4, Math.min(L.x1 - bw - 4, x));
+      y = Math.max(L.y0 + 4, y);
+    } else { x = Math.max(L.x0 + 2, (L.x0 + L.x1) / 2 - bw / 2); y = L.y0 + 8; }
+    bar.style.left = Math.round(x) + 'px';
+    bar.style.top = Math.round(y) + 'px';
+  }
+
+  /** One plot (model m, drawn by plot view v): its axes framed tightly on its population. */
+  function fitPlot(ws, m, v) {
+    const r = FM.autofit.fitCorner(ws, m.popId || null, [m.x, m.y].filter(Boolean), 0.01);
+    if (!r) return false;
+    Object.keys(r.specs).forEach(p => ws.setViewRange(m.popId || null, p, r.specs[p]));
+    if (v) { if (r.win) v.setWin(r.win); else v.resetZoom(); }
+    return true;
+  }
+  /** The toolbar's Fit: the plot on its own, or every plot on the worksheet. */
+  function fitShown(m) {
+    if (!sheetMode()) { fitToCorner(m); return; }
+    const ws = W();
+    let n = 0;
+    FM.gateSheet.views().forEach(rec => { if (rec.pv.model && fitPlot(ws, rec.pv.model, rec.pv)) n++; });
+    if (!n) toast('No events to fit');
+  }
+
   /** Put the axis pickers where the axis titles would be. */
   function placeAxes(L) {
     if (!els.axisX) return;
@@ -531,6 +716,9 @@
     els.axisY.style.left = Math.max(0, L.x0 - 88) + 'px';
     els.axisY.style.top = ((L.y0 + L.y1) / 2 + yw / 2) + 'px';
     els.axisSwap.style.left = Math.max(0, L.x0 - 40) + 'px';
+    // the tight fit sits in the plot's lower-left corner, where it starts the axes from
+    els.axisCorner.style.left = Math.max(0, L.x0 - els.axisCorner.offsetWidth - 26) + 'px';   // clear of the first x label
+    els.axisCorner.style.top = (L.y1 + 3) + 'px';
     els.axisSwap.style.top = (L.y1 + 26) + 'px';
     // drawing hints and coordinates sit inside the plot's bottom edge, clear of the axis pickers
     els.status.style.left = (L.x0 + 6) + 'px';
@@ -538,12 +726,57 @@
     els.status.style.top = (L.y1 - 26) + 'px';
   }
 
-  function toggleFocus() {
-    FM.ui.focus = !FM.ui.focus;
+  // the side panels beside the plot: the populations on the left, the wells on the right
+  const SIDE = {
+    tree: { name: 'the populations', w: 'treeW', closed: 'treeClosed', close: 'left' },
+    wells: { name: 'the wells panel', w: 'wellsW', closed: 'wellsClosed', close: 'right' },
+  };
+
+  /**
+   * The line between the plot and a side panel (`side`: 'tree' or 'wells'): drag it to share the
+   * width between them (double-click: back to the default), or click its arrow to close the panel.
+   */
+  function panelSplitter(side) {
+    const S = SIDE[side], left = side === 'tree';
+    const line = h('div.split-line.' + side + '-split', { 'data-tip': 'Drag to resize · double-click to reset', 'aria-label': 'Resize ' + S.name, role: 'separator' },
+      h('button.panel-close.' + side + '-close', { 'data-tip': 'Close ' + S.name, 'aria-label': 'Close ' + S.name, on: { click: () => setPanelClosed(side, true) } }, icon(S.close)));
+    line.addEventListener('dblclick', e => {
+      if (e.target.closest('.panel-close')) return;
+      FM.ui[S.w] = null; FM.savePrefs();
+      const wrap = line.closest('.gate-wrap');
+      if (wrap) wrap.style.removeProperty('--' + side + '-w');
+    });
+    line.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.panel-close')) return;
+      const wrap = line.closest('.gate-wrap');
+      if (!wrap) return;
+      e.preventDefault();
+      const pr = line.parentNode.getBoundingClientRect(), plot = els.plotPanel.getBoundingClientRect();
+      // the plot keeps at least 380px; the panel stays at least 160px wide
+      const maxW = Math.max(160, left ? plot.right - pr.left - 380 - 10 : pr.right - plot.left - 380 - 10);
+      let w = pr.width;
+      wrap.classList.add('resizing');
+      const move = ev => {
+        w = Math.round(Math.max(160, Math.min(maxW, left ? ev.clientX - pr.left - 5 : pr.right - ev.clientX - 5)));
+        wrap.style.setProperty('--' + side + '-w', w + 'px');
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        wrap.classList.remove('resizing');
+        FM.ui[S.w] = w; FM.savePrefs();
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+    });
+    return line;
+  }
+
+  function setPanelClosed(side, closed) {
+    FM.ui[SIDE[side].closed] = closed;
     FM.savePrefs();
     const wrap = root && root.querySelector('.gate-wrap');
-    if (wrap) wrap.classList.toggle('focus', FM.ui.focus);
-    renderAll();
+    if (wrap) wrap.classList.toggle(side + '-closed', closed);
   }
 
   function keepSelectionIfFits() {
@@ -621,10 +854,8 @@
     els.crumbs.appendChild(h('span.grow'));
     els.crumbs.appendChild(h('div.seg.sm.layout-seg', { role: 'group', 'aria-label': 'Layout' }, [['single', 'One plot', 'One large plot — gate step by step'], ['sheet', 'Worksheet', 'Every plot of this sample side by side, with a statistics table — move them where you like']].map(([v, l, tip]) =>
       h('button' + ((sheetMode() ? 'sheet' : 'single') === v ? '.on' : ''), { 'data-tip': tip, 'aria-pressed': (sheetMode() ? 'sheet' : 'single') === v ? 'true' : 'false', on: { click: () => setLayout(v) } }, l))));
-    els.crumbs.appendChild(h('button.btn.ghost.sm', { 'data-tip': 'Frame both axes on the events in ' + ws.popName(m.popId) + ' (all wells)',
-      on: { click: () => { ws.refitView(m.popId, [m.x, m.y].filter(Boolean)); if (pv) pv.resetZoom(); if (suggestion) runSuggest(); } } }, icon('fit'), 'Fit'));
-    els.crumbs.appendChild(h('button.btn.sm' + (FM.ui.focus ? '.on' : ''), { 'data-tip': (FM.ui.focus ? 'Show the side panels' : 'Enlarge the plot — hide side panels and filmstrip') + ' (F)',
-      on: { click: toggleFocus } }, icon(FM.ui.focus ? 'shrink' : 'expand'), FM.ui.focus ? 'Exit focus' : 'Focus'));
+    els.crumbs.appendChild(h('button.btn.ghost.sm', { 'data-tip': (sheetMode() ? 'Fit every plot on the worksheet tightly to its events' : 'Fit both axes tightly to the events in ' + ws.popName(m.popId)) + ' (all wells): the smallest at the lower-left corner, the largest 1% inside the edge',
+      on: { click: () => fitShown(m) } }, icon('fit'), 'Fit'));
     // the filmstrip's tiles are thumbnails; this puts the same plots on a page, full size
     els.crumbs.appendChild(h('button.btn.sm', { 'data-tip': 'Put plots on the figure page: this plot for every well, or the whole gating strategy',
       on: { click: e => menu(e.currentTarget, [
@@ -636,8 +867,7 @@
       ]) } }, icon('grid'), 'To figure', icon('down')));
     const g = FM.ui.gateId ? ws.gate(FM.ui.gateId) : null;
     if (g) els.crumbs.appendChild(h('button.btn.sm.crumb-open', { on: { click: () => drill(g.id) }, 'data-tip': 'Plot the events inside ' + g.name + ' to gate further (double-click the gate)' }, 'Open ', h('strong', g.name), icon('right')));
-    if (!m.y) els.crumbs.appendChild(h('button.btn.sm' + (FM.ui.overlay ? '.on' : ''), { 'data-tip': 'Overlay the other wells of this condition', 'aria-pressed': FM.ui.overlay ? 'true' : 'false',
-      on: { click: () => FM.setUI({ overlay: !FM.ui.overlay }) } }, icon('layers'), 'Replicates'));
+    els.crumbs.appendChild(overlayButton(m));
     els.crumbs.appendChild(dotControl());
     els.crumbs.appendChild(h('button.btn.ghost.sm', { 'data-tip': 'Density colours', on: { click: e => cmapMenu(e.currentTarget) } },
       h('span.cmap-swatch', { style: { background: FM.colormaps.cssGradient(FM.ui.cmap) } })));
@@ -646,6 +876,110 @@
         { label: 'This plot as PNG', icon: 'download', fn: () => FM.dom.download(pngName(m), dataURLtoBlob(pv.exportPNG())) },
         { label: 'Events in ' + ws.popName(m.popId) + ' (CSV)…', icon: 'download', fn: () => FM.io.exportEventsDialog({ popId: m.popId || null }) },
       ], { align: 'right' }) } }, icon('download')));
+  }
+
+  // -------------------------------------------------------------- overlays
+  /** The Overlay button: shows how many wells are overlaid, and opens the picker beside it. */
+  function overlayButton(m) {
+    const on = !!FM.ui.overlay && !m.y;
+    const n = on ? FM.overlays.list(m.sample).length : 0;
+    return h('button.btn.sm.overlay-btn' + (on ? '.on' : ''), {
+      'data-tip': m.y ? 'Overlay other wells on a histogram of ' + W().paramLabel(m.x) : 'Choose which wells to overlay on this histogram',
+      'aria-pressed': on ? 'true' : 'false', 'aria-haspopup': 'dialog',
+      on: { click: e => {
+        // a click on the button while the picker is open closes it (the picker shuts on mousedown)
+        if (Date.now() - overlayClosedAt < 300) return;
+        openOverlayPicker(e.currentTarget);
+      } } },
+      icon('layers'), 'Overlay', on && n ? h('span.overlay-count', String(n)) : null, icon('down'));
+  }
+
+  let overlayClosedAt = 0;
+  /** Picker of the wells overlaid on the histogram, opened right next to the Overlay button.
+   *  Opening it turns overlays on; the switch at its top turns them off. */
+  function openOverlayPicker(anchor) {
+    const m = current();
+    const body = h('div.overlay-pop');
+    if (m.y) {
+      // overlays compare histograms: offer to switch this plot to one
+      body.appendChild(h('div.overlay-head', h('div', h('div.eyebrow', 'Overlay'), h('div.overlay-title', 'Compare wells on a histogram'))));
+      body.appendChild(h('p.muted.small', 'Overlays draw other wells as coloured curves over a histogram. This plot is ' + W().paramLabel(m.x) + ' against ' + W().paramLabel(m.y) + '.'));
+      body.appendChild(h('div.row', h('button.btn.sm.primary', { on: { click: () => {
+        FM.dom.closePop();
+        W().setView(m.popId, { x: m.x, y: null });
+        FM.setUI({ overlay: true, gateId: null });
+        FM.dom.frame(() => { const b = root && root.querySelector('.overlay-btn'); if (b) openOverlayPicker(b); });
+      } } }, 'Show ' + W().paramLabel(m.x) + ' as a histogram')));
+      popover(anchor, body, { width: 320 });
+      return;
+    }
+    const sample = m.sample;
+    const picked = () => FM.overlays.list(sample).map(s => s.key);
+    const setPicked = keys => {
+      const max = FM.overlays.MAX;
+      if (keys.length > max) toast('Up to ' + max + ' wells can be overlaid at once — the first ' + max + ' are shown');
+      FM.setUI({ overlay: true, overlayKeys: keys.filter(k => k !== sample.key).slice(0, max) });
+      draw();
+    };
+    const toggle = (key, yes) => {
+      const cur = picked().filter(k => k !== key);
+      setPicked(yes ? cur.concat([key]) : cur);
+    };
+    const draw = () => {
+      clear(body);
+      const on = !!FM.ui.overlay;
+      const keys = picked();
+      const sel = new Set(keys);
+      const g0 = W().groupOf(sample.key);
+      const cols = FM.overlays.colors(keys.length, g0 ? g0.color : null);
+      body.appendChild(h('div.overlay-head',
+        h('div', h('div.eyebrow', 'Overlay on this histogram'), h('div.overlay-title', on ? keys.length + (keys.length === 1 ? ' well' : ' wells') + ' overlaid' : 'Overlays are off')),
+        h('label.switch', { 'data-tip': on ? 'Hide the overlays' : 'Show the overlays' },
+          h('input', { type: 'checkbox', checked: on, on: { change: e => { FM.setUI({ overlay: e.target.checked }); draw(); } } }), h('span.switch-track'))));
+      body.appendChild(h('div.overlay-base',
+        h('span.overlay-sw.fill', { style: { background: g0 ? g0.color : 'var(--accent)' } }),
+        h('span', h('strong', sample.well || sample.name), h('span.muted', ' — this well, filled'))));
+      body.appendChild(h('div.row.overlay-quick',
+        g0 ? h('button.btn.sm', { 'data-tip': 'The other wells of ' + g0.name, on: { click: () => setPicked(W().samplesIn(g0.id).filter(s => !W().wellInfo(s.key).excluded).map(s => s.key)) } }, 'Replicates of ' + g0.name) : null,
+        h('button.btn.sm', { on: { click: () => setPicked(W().samples.filter(s => !W().wellInfo(s.key).excluded).map(s => s.key)) } }, 'All wells'),
+        h('button.btn.sm.ghost', { disabled: !keys.length, on: { click: () => setPicked([]) } }, 'Clear')));
+      // every well, by condition
+      const list = h('div.overlay-list' + (on ? '' : '.off'));
+      const groups = W().doc.groups.map(g => ({ g, samples: W().samplesIn(g.id) })).filter(x => x.samples.length);
+      const loose = W().samples.filter(s => !W().groupOf(s.key));
+      if (loose.length) groups.push({ g: null, samples: loose });
+      groups.forEach(({ g, samples }) => {
+        const others = samples.filter(s => s.key !== sample.key);
+        const all = others.length && others.every(s => sel.has(s.key));
+        list.appendChild(h('label.overlay-group',
+          h('input', { type: 'checkbox', checked: all, disabled: !others.length, on: { change: e => {
+            const set = new Set(picked());
+            others.forEach(s => e.target.checked ? set.add(s.key) : set.delete(s.key));
+            // keep the order wells were picked in, newly added at the end
+            const prev = picked().filter(k => set.has(k));
+            setPicked(prev.concat(others.map(s => s.key).filter(k => set.has(k) && !prev.includes(k))));
+          } } }),
+          g ? h('span.swatch', { style: { background: g.color } }) : null,
+          h('span', g ? g.name : 'No condition'), h('span.faint.small', ' ' + samples.length)));
+        samples.forEach(s => {
+          const me = s.key === sample.key;
+          const i = keys.indexOf(s.key);
+          const info = W().wellInfo(s.key);
+          list.appendChild(h('label.overlay-row' + (me ? '.me' : '') + (i >= 0 ? '.picked' : ''),
+            h('input', { type: 'checkbox', checked: me || i >= 0, disabled: me, on: { change: e => toggle(s.key, e.target.checked) } }),
+            h('span.overlay-sw', { style: i >= 0 ? { background: cols[i] } : {} }),
+            h('span.mono', s.well || s.name),
+            me ? h('span.faint.small', 'plotted') : null,
+            info.excluded ? h('span.faint.small', 'excluded') : null));
+        });
+      });
+      body.appendChild(list);
+      body.appendChild(h('p.muted.small.overlay-note', 'Each curve is scaled to its own peak (% of mode), so shapes compare across wells with different event counts.'));
+    };
+    draw();
+    // place the picker beside the button before turning overlays on re-renders the toolbar
+    popover(anchor, body, { width: 300, focus: false, onClose: () => { overlayClosedAt = Date.now(); } });
+    if (!FM.ui.overlay) { FM.setUI({ overlay: true }); draw(); }
   }
 
   function renderStatus() {
@@ -663,6 +997,7 @@
       polygon: pv && pv.draft ? 'Click to add points · click the first point or press Enter to close · Backspace removes the last point · Esc cancels'
         : 'Click to place the first point of the polygon',
       rect: 'Drag to draw a rectangle',
+      para: pv && pv.draft ? 'Move out to give it its width and tilt, then click · Esc cancels' : 'Drag one side of the parallelogram',
       ellipse: 'Drag a box — the ellipse fits inside it; then turn and stretch it by its handles',
       quad: 'Click where the quadrant lines should cross — four gates are created at once',
       range: 'Drag across the histogram to draw a range',
@@ -1055,7 +1390,7 @@
   function setTool(t) {
     if (pv) pv.cancelDraft();
     const m = pv && pv.model;
-    if (m && ((t === 'range' && m.y) || ((t === 'polygon' || t === 'rect' || t === 'ellipse' || t === 'quad') && !m.y))) {
+    if (m && ((t === 'range' && m.y) || ((t === 'polygon' || t === 'para' || t === 'rect' || t === 'ellipse' || t === 'quad') && !m.y))) {
       toast(t === 'range' ? 'Range gates are drawn on histograms — set Y to Histogram' : 'That gate needs a 2-D plot — pick a Y parameter');
       return;
     }
@@ -1256,6 +1591,8 @@
     // every shortcut here is a bare key: Ctrl+P must stay Print, not the polygon tool
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     const k = e.key;
+    if (scaling && k === 'Escape') { endScaleBox(); return true; }
+    if (scaling && k === 'Enter') { applyScaleBox(); return true; }
     if (k === 'ArrowLeft') { step(-1); return true; }
     if (k === 'ArrowRight') { step(1); return true; }
     if (suggestion && k === 'Enter') { acceptSuggestion(); return true; }
@@ -1266,7 +1603,6 @@
     if (k === '0') { pv.resetZoom(); return true; }
     if (k === '[') { setDotScale(-1); return true; }
     if (k === ']') { setDotScale(1); return true; }
-    if (k === 'f' || k === 'F') { toggleFocus(); return true; }
     if (k === 'Escape') {
       if (pv.cancelDraft()) return true;
       if (FM.ui.tool !== 'select') { setTool('select'); return true; }
@@ -1277,7 +1613,7 @@
     if (k === 'Backspace' && pv.draft) { pv.undoDraftPoint(); return true; }
     if ((k === 'Delete' || k === 'Backspace') && FM.ui.gateId && !pv.draft) { deleteGate(FM.ui.gateId); return true; }
     if (k === 'F2' && FM.ui.gateId) { renamePopover(FM.ui.gateId); return true; }
-    const map = { v: 'select', p: 'polygon', r: 'rect', e: 'ellipse', q: 'quad', h: 'range' };
+    const map = { v: 'select', p: 'polygon', r: 'rect', a: 'para', e: 'ellipse', q: 'quad', h: 'range' };
     if (map[k.toLowerCase()]) { setTool(map[k.toLowerCase()]); return true; }
     return false;
   }

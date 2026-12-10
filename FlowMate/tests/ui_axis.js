@@ -12,6 +12,7 @@
     catch (e) { fail++; out.push('FAIL ' + name + '\n     ' + (e && e.message)); }
   }
   async function run() {
+    FM.ui.gateLayout = 'single';   // these steps drive the one-plot layout; the worksheet is the default
     await wait(300);
     FM.loadDemo();
     const p = FM.presets.byId('phagocytosis');

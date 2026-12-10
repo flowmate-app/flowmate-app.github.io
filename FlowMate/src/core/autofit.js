@@ -108,5 +108,126 @@
     return spec;
   }
 
-  FM.autofit = { pooled, fitSpec, fitScale, niceFloor };
+  /** The smallest and largest finite value of `param` in population `popId`, over every event
+   *  of every included well (no subsampling, so the true extremes are found). `posOnly` skips
+   *  values ≤ 0 (for a log axis). */
+  function extremes(ws, popId, param, posOnly) {
+    let lo = Infinity, hi = -Infinity;
+    ws.samples.forEach(s => {
+      const col = s.data[param];
+      if (!col || ws.wellInfo(s.key).excluded) return;
+      const idx = ws.indices(s, popId);
+      for (let i = 0; i < idx.length; i++) {
+        const v = col[idx[i]];
+        if (!Number.isFinite(v) || (posOnly && v <= 0)) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    });
+    return hi >= lo ? { lo, hi } : null;
+  }
+
+  /**
+   * Frame a plot tightly on every event of population `popId`, both axes at once: the smallest
+   * value sits exactly at the plot's lower-left corner and the largest `pad` (default 1%) of the
+   * axis span short of the far edge.
+   *
+   * Linear, log and arcsinh axes get that range outright (log and arcsinh measured on the plot).
+   * A logicle, hyperlog or biex axis has its bottom fixed by the transform's shape, so its top is
+   * set to the largest value and the plot is framed with a zoom window from the smallest one.
+   *
+   * → { specs: { [param]: spec }, win: { x0, x1, y0, y1 } | null } — win null when the ranges
+   *   alone do it; null when there are no events.
+   */
+  function fitCorner(ws, popId, params, pad) {
+    pad = pad == null ? 0.01 : pad;
+    const specs = {}, wins = [];
+    let needWin = false;
+    for (const param of params) {
+      const spec = ws.viewScale(popId, param);
+      if (!spec) return null;
+      const e = extremes(ws, popId, param, spec.type === 'log');
+      if (!e) return null;
+      const out = Object.assign({}, spec);
+      const t = spec.type;
+      if (t === 'lin') {
+        const span = Math.max(e.hi - e.lo, Math.abs(e.hi) * 1e-3, 1e-9);
+        out.min = e.lo; out.max = e.lo + span * (1 + pad);
+        wins.push([0, 1]);
+      } else if (t === 'log') {
+        const a = Math.log10(e.lo), b = Math.log10(e.hi), span = Math.max(b - a, 1e-3);
+        out.min = e.lo; out.max = Math.pow(10, a + span * (1 + pad));
+        wins.push([0, 1]);
+      } else if (t === 'asinh') {
+        const c = spec.cofactor || 150;
+        const a = Math.asinh(e.lo / c), b = Math.asinh(e.hi / c), span = Math.max(b - a, 1e-6);
+        out.min = e.lo; out.max = c * Math.sinh(a + span * (1 + pad));
+        wins.push([0, 1]);
+      } else if (t === 'logicle' || t === 'hyperlog' || t === 'biex') {
+        if (!(e.hi > 0)) return null;
+        if (t === 'biex') out.max = e.hi; else out.T = e.hi;
+        if (t === 'logicle') {
+          // a lower top can leave W or A out of range for M: shrink them until it is valid
+          for (let k = 0; k < 40; k++) {
+            try { new T.Logicle(out.T, out.W, out.M, out.A || 0); break; } catch (_) { out.W = Math.max(0, out.W * 0.8); out.A = (out.A || 0) * 0.8; }
+          }
+        }
+        const sc = T.makeScale(out);
+        const t0 = sc.fwd(e.lo), t1 = sc.fwd(e.hi);
+        wins.push([t0, t0 + (t1 - t0) * (1 + pad)]);
+        needWin = true;
+      } else return null;
+      specs[param] = out;
+    }
+    const win = needWin ? { x0: wins[0][0], x1: wins[0][1], y0: wins[1] ? wins[1][0] : 0, y1: wins[1] ? wins[1][1] : 1 } : null;
+    return { specs, win };
+  }
+
+  /** A logicle, hyperlog or biex spec with its top moved to `hi` (logicle W and A shrunk until valid). */
+  function withTop(spec, hi) {
+    const out = Object.assign({}, spec);
+    if (!(hi > 0)) return out;
+    if (spec.type === 'biex') out.max = hi; else out.T = hi;
+    if (spec.type === 'logicle') {
+      for (let k = 0; k < 40; k++) {
+        try { new T.Logicle(out.T, out.W, out.M, out.A || 0); break; } catch (_) { out.W = Math.max(0, out.W * 0.8); out.A = (out.A || 0) * 0.8; }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The scales for a box drawn on the plot: each axis then shows exactly the box's span.
+   * box: { x0, x1, y0, y1 } in plot (display) units of the current scales, as P.fromPx gives them;
+   * a histogram's box is read on x only. Linear, log and arcsinh axes get the box's values as
+   * their range; a logicle, hyperlog or biex axis gets its top there and a zoom window for the rest.
+   * → { specs: { [param]: spec }, win } like fitCorner; null when a spec is missing.
+   */
+  function scaleToBox(ws, popId, params, box) {
+    const specs = {}, wins = [];
+    let needWin = false;
+    for (let i = 0; i < params.length; i++) {
+      const param = params[i], spec = ws.viewScale(popId, param);
+      if (!spec) return null;
+      const t0 = Math.min(i ? box.y0 : box.x0, i ? box.y1 : box.x1), t1 = Math.max(i ? box.y0 : box.x0, i ? box.y1 : box.x1);
+      const sc = T.makeScale(spec);
+      const lo = sc.inv(t0), hi = sc.inv(t1);
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || !(hi > lo)) return null;
+      let out;
+      if (spec.type === 'lin' || spec.type === 'log' || spec.type === 'asinh') {
+        out = Object.assign({}, spec, { min: lo, max: hi });
+        wins.push([0, 1]);
+      } else {
+        out = withTop(spec, hi);
+        const s2 = T.makeScale(out);
+        wins.push([s2.fwd(lo), s2.fwd(hi)]);
+        needWin = true;
+      }
+      specs[param] = out;
+    }
+    const win = needWin ? { x0: wins[0][0], x1: wins[0][1], y0: wins[1] ? wins[1][0] : 0, y1: wins[1] ? wins[1][1] : 1 } : null;
+    return { specs, win };
+  }
+
+  FM.autofit = { pooled, fitSpec, fitScale, niceFloor, extremes, fitCorner, scaleToBox };
 })(FM);

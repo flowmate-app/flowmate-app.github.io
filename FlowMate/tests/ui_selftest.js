@@ -30,6 +30,7 @@
   const ws = () => FM.ws;
 
   async function run() {
+    FM.ui.gateLayout = 'single';   // these steps drive the one-plot layout; the worksheet is the default
     await wait(300);
     FM.loadDemo();
     FM.go('plate');
@@ -560,6 +561,23 @@
       eq($$('.stat-chart .sc-bracket').length, 0); assert(!$('.anv-cmp-tbl'), 'no comparison table');
       setVal($('.anv-cmp'), 'all'); await settle();
     });
+    await step('analysis: Letters put a letter over each condition instead of brackets', async () => {
+      const g = () => ws().graph(FM.ui.graphId);
+      const all = sel => Array.from(document.querySelectorAll(sel));
+      setVal($('.anv-cmp'), 'none'); await settle();
+      const btn = all('.anv-ptext button').find(b => b.textContent === 'Letters');
+      assert(btn, 'a Letters option'); btn.click(); await settle();
+      eq(g().pText, 'letters'); eq(g().compare, 'all', 'letters compare every pair');
+      eq(all('.stat-chart .sc-bracket').length, 0, 'no brackets');
+      const k = FM.graphs.defaultGroups(ws()).length;
+      eq(all('.stat-chart .sc-letter').length, k, 'a letter string per condition');
+      assert(/share a letter/.test($('.anv-letters-key').textContent), 'the key under the graph');
+      eq(all('.anv-sum-tbl .anv-letter').length, k, 'letters in the table');
+      // another comparison goes back to stars
+      setVal($('.anv-cmp'), $('.anv-cmp').options[1].value); await settle();
+      eq(g().pText, 'stars');
+      setVal($('.anv-cmp'), 'all'); await settle();
+    });
     await step('analysis: paired graphs match wells and use a repeated-measures test', async () => {
       btn('Paired', $('.anv-kind')).click(); await settle();
       setVal($('.anv-pairby'), 'col'); await settle();
@@ -933,7 +951,7 @@
       eq(cards().length, 0, 'single plot again'); eq(FM.gateSheet.views().size, 0, 'card plots released');
       assert(shown('.tree-panel') && shown('.gate-wrap .strip'), 'list and strip back in One plot');
     });
-    await step('zoom: the wheel zooms about the cursor and is saved; 0 resets; F focuses', async () => {
+    await step('zoom: the wheel zooms about the cursor and is saved; 0 resets', async () => {
       FM.go('gate'); await settle();
       const pv = FM.views.gate._plotView();
       const [x, y] = plotPx(0.5, 0.5);
@@ -945,10 +963,7 @@
       assert(/×/.test($('.zoom-level').textContent), 'zoom level shown');
       key('0'); await wait(600);
       assert(!FM.plot.zoomed(pv.L), 'reset to everything');
-      key('f'); await settle();
-      assert($('.gate-wrap').classList.contains('focus'), 'focus mode');
-      key('f'); await settle();
-      assert(!$('.gate-wrap').classList.contains('focus'), 'focus off');
+      assert(!Array.from(document.querySelectorAll('.crumbs button')).some(b => /Focus/.test(b.textContent)), 'no Focus button');
     });
     await step('theme: dark mode re-renders without errors', async () => {
       FM.go('gate'); await settle();

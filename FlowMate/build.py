@@ -23,7 +23,7 @@ APP_ID = 'flowmate'
 CSS = ['styles/base.css', 'styles/shell.css', 'styles/views.css', 'styles/results.css', 'styles/planner.css', 'styles/layout.css', 'styles/workspace.css']
 JS = [
     'core/ns.js', 'core/fcs.js', 'core/transforms.js', 'core/scope.js', 'core/gating.js', 'core/stats.js',
-    'core/inference.js', 'core/expr.js', 'core/wells.js', 'core/workspace.js', 'core/comp.js', 'core/unmix.js', 'core/matrixio.js', 'core/formula.js', 'core/tables.js', 'core/groupstats.js', 'core/graphs.js', 'core/bundle.js', 'core/xml.js', 'core/gatingml.js', 'core/wsp.js', 'core/analysis.js', 'core/summary.js', 'core/treetable.js', 'core/strategy.js', 'core/pubtext.js',
+    'core/inference.js', 'core/expr.js', 'core/wells.js', 'core/workspace.js', 'core/comp.js', 'core/unmix.js', 'core/matrixio.js', 'core/formula.js', 'core/tables.js', 'core/groupstats.js', 'core/graphs.js', 'core/bundle.js', 'core/xml.js', 'core/gatingml.js', 'core/pyexport.js', 'core/wsp.js', 'core/analysis.js', 'core/summary.js', 'core/treetable.js', 'core/strategy.js', 'core/pubtext.js',
     'core/autofit.js', 'core/autogate.js', 'core/presets.js', 'core/synth.js', 'core/example_tcell.js', 'core/spectra_data.js', 'core/planner.js', 'core/handoff.js',
     'render/colormaps.js', 'render/plot.js', 'render/charts.js', 'render/tables.js', 'render/pubchart.js', 'render/statchart.js', 'render/spectra.js',
     'ui/dom.js', 'ui/brand.js', 'ui/library.js', 'ui/app.js', 'ui/axis.js', 'ui/plotview.js', 'ui/io.js', 'ui/gate_table.js',

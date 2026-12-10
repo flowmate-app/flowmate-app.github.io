@@ -108,7 +108,9 @@
     const cmpVal = g.compare === 'control' ? 'vs:' + g.control : g.compare;
     const cmpSel = h('select.input.sm.anv-cmp', { 'aria-label': 'Comparisons', on: { change: e => {
       const v = e.target.value;
-      if (v.startsWith('vs:')) set({ compare: 'control', control: v.slice(3) }); else set({ compare: v });
+      // letters are read across every pair: another comparison goes back to stars
+      const back = g.pText === 'letters' && v !== 'all' ? { pText: 'stars' } : {};
+      if (v.startsWith('vs:')) set(Object.assign({ compare: 'control', control: v.slice(3) }, back)); else set(Object.assign({ compare: v }, back));
     } } },
       h('option', { value: 'all', selected: cmpVal === 'all' }, 'all pairs'),
       shown.map(x => h('option', { value: 'vs:' + x.id, selected: cmpVal === 'vs:' + x.id }, 'each vs ' + x.name)),
@@ -139,15 +141,19 @@
         G().PAIR_BY.map(p => h('option', { value: p.id, selected: g.pairBy === p.id, title: p.tip }, p.label)))) : null,
       h('label.anv-opt.anv-showvals', { 'data-tip': 'Write each condition’s ' + (g.kind === 'box' ? 'median' : 'mean') + ' over its ' + (g.kind === 'bar' ? 'bar' : 'data') },
         h('input', { type: 'checkbox', checked: !!g.showValues, on: { change: e => set({ showValues: e.target.checked }) } }), h('span.small', 'Show values')),
-      h('label.anv-opt.anv-showns', { 'data-tip': 'Draw a bracket for every comparison, not only P < 0.05' },
+      g.pText === 'letters' ? null : h('label.anv-opt.anv-showns', { 'data-tip': 'Draw a bracket for every comparison, not only P < 0.05' },
         h('input', { type: 'checkbox', checked: !!g.showNs, on: { change: e => set({ showNs: e.target.checked }) } }), h('span.small', 'Show ns')),
-      seg('anv-ptext', [{ id: 'stars', label: 'Stars', tip: '* P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001 (GraphPad style)' }, { id: 'exact', label: 'P values', tip: 'Print the P value on each bracket' }], g.pText, v => set({ pText: v })),
+      seg('anv-ptext', [{ id: 'stars', label: 'Stars', tip: '* P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001 (GraphPad style)' }, { id: 'exact', label: 'P values', tip: 'Print the P value on each bracket' },
+        { id: 'letters', label: 'Letters', tip: 'A letter over each condition: conditions that share a letter are not significantly different (P > 0.05). Compares every pair.' }],
+      g.pText, v => set(v === 'letters' ? { pText: v, compare: 'all' } : { pText: v })),
       h('input.input.sm.anv-ylabel', { value: g.yLabel || '', placeholder: 'Y axis: ' + r.label, 'aria-label': 'Y axis title', on: { change: e => set({ yLabel: e.target.value.trim() }) } })));
 
     // ---- the graph and its numbers
     // draw a little larger than the graph's paper size: its text stays readable on screen
     if (svg) svg.style.width = Math.round(+svg.getAttribute('width') * 1.3) + 'px';
-    const fig = h('div.anv-fig', shown.length ? svg : h('div.empty', h('h2', 'No conditions on the graph'), h('p', 'Add one below the sentence, or assign wells to conditions on the Plate step.')));
+    const lettered = r.model.pText === 'letters' && r.model.letters && r.model.letters.some(Boolean);
+    const fig = h('div.anv-fig', shown.length ? [svg, lettered ? h('div.anv-letters-key.muted.small', 'Conditions that share a letter are not significantly different (adjusted P > 0.05' + (r.stats.method ? ', ' + r.stats.method : '') + ').') : null]
+      : h('div.empty', h('h2', 'No conditions on the graph'), h('p', 'Add one below the sentence, or assign wells to conditions on the Plate step.')));
     els.main.appendChild(h('div.anv-body', fig, results(g, r)));
   }
 
@@ -182,6 +188,7 @@
     const st = r.stats;
     const P = FM.groupStats;
     const box = g.kind === 'box';
+    const letters = r.model.pText === 'letters' ? r.model.letters : null;
     const parts = [];
     if (st.test) {
       parts.push(h('div.anv-test', h('div.eyebrow', 'Test'), h('div.anv-testline', st.test.text),
@@ -195,9 +202,9 @@
       }
     } else parts.push(h('div.anv-test', h('div.eyebrow', 'Test'), h('div.muted.small', 'No test: it needs at least two conditions with two or more values each.')));
     parts.push(h('table.tbl.anv-tbl.anv-sum-tbl',
-      h('thead', h('tr', h('th', 'Condition'), h('th.r', 'n'), r.nested ? h('th.r', 'Cells') : null, box ? [h('th.r', 'Median'), h('th.r', 'Q1'), h('th.r', 'Q3')] : [h('th.r', 'Mean'), h('th.r', 'SD'), h('th.r', 'SEM')])),
-      h('tbody', st.summary.map(s => h('tr', h('td', s.name), h('td.r.mono', String(s.n)), r.nested ? h('td.r.mono', s.cells.toLocaleString('en-US')) : null,
-        box ? [h('td.r.mono', num(s.median)), h('td.r.mono', num(s.q1)), h('td.r.mono', num(s.q3))] : [h('td.r.mono', num(s.mean)), h('td.r.mono', num(s.sd)), h('td.r.mono', num(s.sem))])))));
+      h('thead', h('tr', h('th', 'Condition'), h('th.r', 'n'), r.nested ? h('th.r', 'Cells') : null, box ? [h('th.r', 'Median'), h('th.r', 'Q1'), h('th.r', 'Q3')] : [h('th.r', 'Mean'), h('th.r', 'SD'), h('th.r', 'SEM')], letters ? h('th', 'Letters') : null)),
+      h('tbody', st.summary.map((s, i) => h('tr', h('td', s.name), h('td.r.mono', String(s.n)), r.nested ? h('td.r.mono', s.cells.toLocaleString('en-US')) : null,
+        box ? [h('td.r.mono', num(s.median)), h('td.r.mono', num(s.q1)), h('td.r.mono', num(s.q3))] : [h('td.r.mono', num(s.mean)), h('td.r.mono', num(s.sd)), h('td.r.mono', num(s.sem))], letters ? h('td.mono.anv-letter', letters[i] || '—') : null)))));
     if (r.notes.length) parts.push(h('div.anv-notes', r.notes.map(n => h('div.note.small', icon('info'), h('span', n)))));
     if (r.nested) parts.push(h('div.anv-how.muted.small', 'Each dot on the graph is a well; the test uses every cell, nested in its well: a linear mixed model with the well as a random effect (REML), so the wells — not the cells — are the replicates. ' +
       'Two conditions: nested t test; three or more: nested one-way ANOVA' + (g.compare === 'none' ? '' : ', then ' + (g.compare === 'control' ? 'Dunnett' : 'Tukey')) + ', as in GraphPad Prism. ' +

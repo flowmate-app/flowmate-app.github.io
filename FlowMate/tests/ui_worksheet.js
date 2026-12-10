@@ -99,14 +99,16 @@ window.addEventListener('load', () => setTimeout(async () => {
     const order = rects().map(r => r.id).join();
     ws.loadDoc(json); await wait(600);
     check('save/reopen: same cards in the same order', rects().map(r => r.id).join() === order, order + ' / ' + rects().map(r => r.id).join());
-    // 10 dark theme, focus, narrow window
+    // 10 dark theme, wells panel closed, narrow window
     document.documentElement.setAttribute('data-theme', 'dark'); FM.bus.emit('theme'); await wait(400);
     check('dark: renders', !window.__errors.length && plots().length > 0);
     document.documentElement.setAttribute('data-theme', 'light'); FM.bus.emit('theme');
-    btn('Focus', $('.crumbs')).click(); await wait(500);
-    check('focus: the worksheet fills the width', $('.plot-panel').getBoundingClientRect().width > window.innerWidth * 0.9, $('.plot-panel').getBoundingClientRect().width + ' of ' + window.innerWidth);
-    check('focus: no overlaps', !overlaps().length);
-    btn('Exit focus', $('.crumbs')).click(); await wait(400);
+    const pw0 = $('.plot-panel').getBoundingClientRect().width;
+    $('.wells-close').click(); await wait(500);
+    check('wells closed: the worksheet takes the width', $('.plot-panel').getBoundingClientRect().width > pw0 + 200, pw0 + ' -> ' + $('.plot-panel').getBoundingClientRect().width);
+    check('wells closed: no overlaps', !overlaps().length);
+    $('.wells-open').click(); await wait(400);
+    check('wells reopened', !$('.gate-wrap').classList.contains('wells-closed') && $('.wells-panel').offsetWidth > 150);
     // 11 the population and axes controls do not start a drag
     const head = $('.sheet-head', plots()[0]);
     const popSel = $('.sheet-pop', head), r1 = popSel.getBoundingClientRect();

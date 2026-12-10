@@ -55,6 +55,7 @@
   const ICONS = {
     pointer: 'M5 3l13 8-6 1.5L9 19z',
     polygon: 'M12 3l8 6-3 11H7L4 9z',
+    para: 'M8 5h13l-5 14H3z',
     rect: 'M4 6h16v12H4z',
     ellipse: 'M12 18.5c4.97 0 9-2.91 9-6.5s-4.03-6.5-9-6.5-9 2.91-9 6.5 4.03 6.5 9 6.5z',
     quad: 'M12 3v18M3 12h18M5 5h4v4H5z',
@@ -100,6 +101,7 @@
     enter: 'M9 10l-5 5 5 5M20 4v7a4 4 0 01-4 4H4',
     hist: 'M3 20h18M5 20V14M9 20V8M13 20V5M17 20V11M21 20v-4',
     layers: 'M12 2l10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5',
+    code: 'M8 6l-6 6 6 6M16 6l6 6-6 6',
     strategy: 'M2 6h6v6H2zM16 12h6v6h-6zM8 9h3a2 2 0 012 2v4h1.5M12.5 13l2 2-2 2',
     table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 10v9',
     beaker: 'M4.5 3h15M6 3v16a2 2 0 002 2h8a2 2 0 002-2V3M6 14h12',

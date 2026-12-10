@@ -555,12 +555,12 @@ dl.kv dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ================================================================== gate */
 .gate-wrap {
-  height: 100%; display: grid; gap: 10px; padding: 10px;
-  grid-template-columns: 250px minmax(0, 1fr) 290px; grid-template-rows: minmax(360px, 1fr) auto;   /* the plot row never shrinks below 360px; a very short window scrolls */
+  height: 100%; display: grid; gap: 10px; padding: 10px; position: relative;
+  grid-template-columns: var(--tree-w, 250px) minmax(0, 1fr) var(--wells-w, 290px); grid-template-rows: minmax(360px, 1fr) auto;   /* the plot row never shrinks below 360px; a very short window scrolls */
   grid-template-areas: "tree plot wells" "strip strip strip";
   overflow-y: auto;
 }
-.tree-panel { grid-area: tree; display: flex; flex-direction: column; min-height: 0; }
+.tree-panel { grid-area: tree; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .tree-panel .scroll { flex: 1; min-height: 0; padding: 4px 0; }
 .tree-foot { padding: 8px 12px; border-top: 1px solid var(--line-soft); min-height: 52px; }
 .tnode {
@@ -615,7 +615,31 @@ dl.kv dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pv-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-coords { color: var(--ink-2); white-space: nowrap; }
 
-.wells-panel { grid-area: wells; display: flex; flex-direction: column; min-height: 0; }
+.wells-panel { grid-area: wells; display: flex; flex-direction: column; min-height: 0; position: relative; }
+/* the lines between the plot and the side panels: drag to resize; their arrows close the panels */
+.split-line { position: absolute; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 5; touch-action: none; }
+.wells-split { left: -10px; }
+.tree-split { right: -10px; }
+.split-line::after { content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: transparent; transition: background .12s; }
+.split-line:hover::after, .gate-wrap.resizing .split-line::after { background: var(--accent); }
+.panel-close, .panel-open {
+  display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+  width: 20px; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2);
+  box-shadow: 0 1px 4px rgba(0,0,0,.12);
+}
+.panel-close:hover, .panel-open:hover { color: #fff; background: var(--accent); border-color: var(--accent); }
+.panel-close svg, .panel-open svg { width: 14px; height: 14px; }
+.panel-close { position: absolute; left: -5px; top: 50%; transform: translateY(-50%); }
+.panel-open { display: none; position: absolute; top: 50%; transform: translateY(-50%); z-index: 5; }
+.wells-open { right: 4px; }
+.tree-open { left: 4px; }
+.gate-wrap.resizing { cursor: col-resize; user-select: none; }
+.gate-wrap.wells-closed { --wells-w: 0px !important; }
+.gate-wrap.wells-closed .wells-panel { display: none; }
+.gate-wrap.wells-closed .wells-open { display: flex; }
+.gate-wrap.tree-closed { --tree-w: 0px !important; }
+.gate-wrap.tree-closed .tree-panel { display: none; }
+.gate-wrap.tree-closed:not(.sheet) .tree-open { display: flex; }
 .wells-panel .panel-head { align-items: flex-end; flex-wrap: wrap; gap: 4px 8px; }
 .wells-panel .panel-head h3 { margin-top: 4px; font-size: 14px; }
 .head-sub { margin-left: auto; }
@@ -694,7 +718,7 @@ dl.kv dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .axis-note { margin: 0; }
 
 @media (max-width: 1280px) {
-  .gate-wrap { grid-template-columns: 210px minmax(0, 1fr) 250px; }
+  .gate-wrap { grid-template-columns: var(--tree-w, 210px) minmax(0, 1fr) var(--wells-w, 250px); }
   .plate-wrap { grid-template-columns: 280px minmax(0, 1fr); }
   .axis-sel { width: 120px; }
 }
@@ -754,9 +778,6 @@ dl.kv dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .zoom-ctl .btn { width: 24px; height: 24px; border: 0; }
 .zoom-level { font-size: 11px; color: var(--accent); padding: 0 4px; font-weight: 600; }
 .zoom-level:empty { display: none; }
-/* focus: the plot takes the whole view */
-.gate-wrap.focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "plot"; }
-.gate-wrap.focus .tree-panel, .gate-wrap.focus .wells-panel, .gate-wrap.focus .strip { display: none; }
 
 /* brand on the Load screen */
 .flowcell { display: block; width: calc(100% + 64px); height: 132px; margin: 0 -32px 4px; }
@@ -997,9 +1018,11 @@ b.st-adjusted, b.st-inherited { color: var(--warn); }
 .anv-opt { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .anv-ylabel { width: 300px; }
 .anv-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 18px; padding: 16px 14px 20px; align-items: start; }
-.anv-fig { display: flex; justify-content: center; align-items: flex-start; background: #fff; border: 1px solid var(--line-soft); border-radius: var(--r); padding: 14px; min-height: 320px; overflow: auto; }
+.anv-fig { display: flex; flex-direction: column; justify-content: flex-start; align-items: center; background: #fff; border: 1px solid var(--line-soft); border-radius: var(--r); padding: 14px; min-height: 320px; overflow: auto; }
 .anv-fig svg { max-width: 100%; height: auto; display: block; }
 .anv-fig .empty { color: #555b6e; }
+.anv-letters-key { margin-top: 8px; color: #555b6e; text-align: center; }
+.anv-letter { font-weight: 700; }
 .anv-res { display: flex; flex-direction: column; gap: 12px; }
 .anv-testline { font-size: 13px; color: var(--ink); line-height: 1.4; }
 .anv-tbl { width: 100%; font-size: 12.5px; table-layout: auto; }
@@ -1213,10 +1236,9 @@ b.st-adjusted, b.st-inherited { color: var(--warn); }
 .sheet-tbl tbody tr { cursor: pointer; }
 .sheet-sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
 .sheet-pop { max-width: 220px; height: 26px; font-weight: 600; font-size: 12.5px; }
-.gate-wrap.sheet { grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: minmax(0, 1fr); grid-template-areas: "plot wells"; }
+.gate-wrap.sheet { grid-template-columns: minmax(0, 1fr) var(--wells-w, 290px); grid-template-rows: minmax(0, 1fr); grid-template-areas: "plot wells"; }
 .gate-wrap.sheet .tree-panel, .gate-wrap.sheet .strip { display: none; }
-.gate-wrap.sheet.focus { grid-template-columns: minmax(0, 1fr); grid-template-areas: "plot"; }
-@media (max-width: 1280px) { .gate-wrap.sheet { grid-template-columns: minmax(0, 1fr) 250px; } .gate-wrap.sheet.focus { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1280px) { .gate-wrap.sheet { grid-template-columns: minmax(0, 1fr) var(--wells-w, 250px); } }
 .sheet-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none; z-index: 3;
   background: linear-gradient(135deg, transparent 50%, var(--line) 50%, var(--line) 58%, transparent 58%, transparent 70%, var(--line) 70%, var(--line) 78%, transparent 78%); }
 .sheet-card:hover .sheet-resize, .sheet-card.resizing .sheet-resize { background: linear-gradient(135deg, transparent 50%, var(--accent) 50%, var(--accent) 58%, transparent 58%, transparent 70%, var(--accent) 70%, var(--accent) 78%, transparent 78%); }
@@ -1274,6 +1296,53 @@ a.btn { text-decoration: none; }
 .g-beta-card p { line-height: 1.55; color: var(--ink-2); margin: 0 0 10px; font-size: 13.5px; }
 @media (max-width: 760px) { .g-beta-grid { grid-template-columns: minmax(0, 1fr); } }
 .seg button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------------------------------------------------------------- overlays */
+.overlay-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.overlay-btn.on svg { color: #fff; }
+.overlay-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: rgba(255,255,255,.25);
+  font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.overlay-pop { padding: 8px 6px 4px; }
+.overlay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px 8px; }
+.overlay-title { font-weight: 600; color: var(--ink); font-size: 14px; }
+.overlay-base { display: flex; align-items: center; gap: 8px; padding: 7px 8px; margin: 0 2px 8px; border-radius: 6px; background: var(--hover); }
+.overlay-quick { gap: 6px; flex-wrap: wrap; padding: 0 2px 8px; }
+.overlay-list { max-height: 300px; overflow: auto; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 4px 0; }
+.overlay-list.off { opacity: .5; }
+.overlay-group { display: flex; align-items: center; gap: 7px; padding: 7px 6px 3px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.overlay-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 22px; border-radius: 5px; cursor: pointer; color: var(--ink-2); }
+.overlay-row:hover { background: var(--hover); }
+.overlay-row.picked { color: var(--ink); font-weight: 600; }
+.overlay-row.me { cursor: default; }
+.overlay-sw { width: 18px; height: 4px; border-radius: 2px; flex: none; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.overlay-row.picked .overlay-sw { box-shadow: none; height: 5px; }
+.overlay-sw.fill { height: 12px; width: 18px; border-radius: 3px; opacity: .8; box-shadow: none; }
+.overlay-note { padding: 6px 4px 2px; margin: 0; }
+.switch { position: relative; display: inline-block; width: 34px; height: 20px; flex: none; cursor: pointer; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch-track { position: absolute; inset: 0; border-radius: 10px; background: var(--line); transition: background .15s; }
+.switch-track::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.switch input:checked + .switch-track { background: var(--accent); }
+.switch input:checked + .switch-track::after { transform: translateX(14px); }
+.offline-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
+.axis-float.corner .corner-fit { height: 26px; padding: 0 9px; gap: 5px; font-size: 12px; font-weight: 700;
+  background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.axis-float.corner .corner-fit:hover { filter: brightness(1.1); }
+.axis-float.corner .corner-fit svg { width: 14px; height: 14px; color: #fff; }
+
+/* Draw the scale: the corner button and the OK bar under the box */
+.axis-float.corner .corner-draw { height: 26px; padding: 0 9px; gap: 5px; font-size: 12px; font-weight: 700; }
+.axis-float.corner .corner-draw svg { width: 14px; height: 14px; }
+.axis-float.corner .corner-draw.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.scale-bar { position: absolute; z-index: 4; display: none; align-items: center; gap: 6px; padding: 5px 6px 5px 10px;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.16); white-space: nowrap; }
+.scale-bar.on { display: flex; }
+.scale-bar .scale-ok svg { width: 14px; height: 14px; }
+.sheet-head .sheet-fit, .sheet-head .sheet-draw { height: 24px; padding: 0 7px; gap: 4px; font-size: 11.5px; font-weight: 700; flex: none; }
+.sheet-head .sheet-fit { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sheet-head .sheet-fit:hover { filter: brightness(1.1); }
+.sheet-head .sheet-fit svg, .sheet-head .sheet-draw svg { width: 13px; height: 13px; }
+.sheet-head .sheet-draw.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
 
 /* --- styles/results.css --- */
 /* ================================================================ measure */
@@ -6948,7 +7017,9 @@ FM.store = (function () {
     const o = v.ranges[param];
     // a plot keeps a transform of its own (o.own) until the channel's is changed for every plot
     if (o && (o.type === g.type || o.own)) return o;
-    const fit = FM.autofit.fitScale(this, popId, param) || g;
+    // a scale set for every plot (useScaleEverywhere) is where new plots start too
+    const fit = g.fixed ? Object.assign({}, g) : FM.autofit.fitScale(this, popId, param) || g;
+    delete fit.fixed;
     v.ranges[param] = fit;
     return fit;
   };
@@ -6988,6 +7059,33 @@ FM.store = (function () {
     this.update('Change ' + name + ' axis', d => {
       d.params[name] = Object.assign({}, d.params[name], { scale: spec });
       Object.values(d.views).forEach(v => { if (v && v.ranges) delete v.ranges[name]; });
+    }, { kind: 'axes' });
+  };
+
+  /**
+   * One plot's scale for `param` in every plot: each population's view takes `spec`, and plots
+   * shown later start from it (the channel's scale, marked fixed). axisWin: [t0, t1], the part of
+   * the axis shown when it is zoomed (how a logicle's bottom is set), or null for all of it.
+   * Plots showing `param` get that part of the axis; their other axis keeps its zoom.
+   */
+  P.useScaleEverywhere = function (param, spec, axisWin) {
+    const s = Object.assign({}, spec);
+    delete s.own; delete s.fixed;
+    this.update('Use this ' + param + ' scale in every plot', d => {
+      d.params[param] = Object.assign({}, d.params[param], { scale: Object.assign({}, s, { fixed: true }) });
+      Object.keys(d.views).forEach(k => {
+        let v = d.views[k];
+        if (!v) return;
+        d.views[k] = v = Object.assign({}, v, { ranges: Object.assign({}, v.ranges, { [param]: Object.assign({}, s) }) });
+        if (!v.x || (v.x !== param && v.y !== param)) return;
+        const z = v.zoom && v.zoom.x === v.x && (v.zoom.y || null) === (v.y || null) ? v.zoom.win : null;
+        const w = Object.assign({ x0: 0, x1: 1, y0: 0, y1: 1 }, z || {});
+        const a = axisWin || [0, 1];
+        if (v.x === param) { w.x0 = a[0]; w.x1 = a[1]; }
+        if (v.y === param) { w.y0 = a[0]; w.y1 = a[1]; }
+        const full = w.x0 <= 1e-9 && w.x1 >= 1 - 1e-9 && w.y0 <= 1e-9 && w.y1 >= 1 - 1e-9;
+        v.zoom = full ? null : { x: v.x, y: v.y || null, win: w };
+      });
     }, { kind: 'axes' });
   };
 
@@ -8920,7 +9018,7 @@ FM.store = (function () {
     return { order: out, cyclic };
   }
 
-  FM.formula = { letter, index, toStored, toText, compile, order, FUNCTIONS: KNOWN_FNS };
+  FM.formula = { letter, index, toStored, toText, compile, order, parse, FUNCTIONS: KNOWN_FNS };
 })(FM);
 
 /* --- core/tables.js --- */
@@ -9262,7 +9360,41 @@ FM.store = (function () {
     return out;
   }
 
-  FM.groupStats = { run, describe, pText, stars };
+  /**
+   * Compact letter display (Piepho 2004, insert-and-absorb): conditions that share a letter are not
+   * significantly different; any two without a common letter are (adjusted P <= alpha).
+   * groups: the tested condition indices; means: per condition index; comparisons: every pair of them
+   * ({ a, b, p }). 'a' goes to the highest mean. → letters per condition index ('' when not tested).
+   */
+  function letters(n, tested, means, comparisons, alpha) {
+    alpha = alpha == null ? 0.05 : alpha;
+    const out = new Array(n).fill('');
+    if (!tested.length) return out;
+    // columns: sets of conditions that may share a letter; start with all of them together
+    let cols = [new Set(tested)];
+    comparisons.filter(c => c.p <= alpha).forEach(({ a, b }) => {
+      const next = [];
+      cols.forEach(s => {
+        if (s.has(a) && s.has(b)) {
+          const x = new Set(s); x.delete(a);
+          const y = new Set(s); y.delete(b);
+          next.push(x, y);
+        } else next.push(s);
+      });
+      // absorb: a column inside another adds nothing
+      cols = next.filter((s, i) => !next.some((o, j) => j !== i && o.size >= s.size && Array.from(s).every(v => o.has(v)) && (o.size > s.size || j < i)));
+    });
+    // letters run from the highest mean down: a column's place is set by its best condition
+    const order = tested.slice().sort((i, j) => (means[j] - means[i]) || (i - j));
+    const rank = new Map(order.map((g, k) => [g, k]));
+    const first = s => Math.min(...Array.from(s).map(g => rank.get(g)));
+    cols.sort((x, y) => first(x) - first(y) || x.size - y.size);
+    const name = k => (k < 26 ? String.fromCharCode(97 + k) : String.fromCharCode(97 + Math.floor(k / 26) - 1) + String.fromCharCode(97 + (k % 26)));
+    cols.forEach((s, k) => s.forEach(g => { out[g] += name(k); }));
+    return out;
+  }
+
+  FM.groupStats = { run, describe, pText, stars, letters };
 })(FM);
 
 /* --- core/graphs.js --- */
@@ -9270,7 +9402,7 @@ FM.store = (function () {
  *
  *   doc.graphs = [{ id, name, src: { table, col }, kind: 'bar'|'dot'|'box'|'paired',
  *                   error: 'sd'|'sem', groups: [groupId] | null (every condition), compare: 'all'|'control'|'none',
- *                   control: groupId, pairBy: 'order'|'row'|'col', showNs, showValues, pText: 'stars'|'exact', yLabel,
+ *                   control: groupId, pairBy: 'order'|'row'|'col', showNs, showValues, pText: 'stars'|'exact'|'letters', yLabel,
  *                   unit: 'well' | 'cell' }]
  *
  * compute() turns one into what the view shows: the chart model (render/statchart.js) and the
@@ -9432,8 +9564,18 @@ FM.store = (function () {
     const stats = FM.groupStats.run({ groups: statGroups, paired, nested, compare: g.compare === 'control' && ci < 0 ? 'none' : g.compare, control: Math.max(0, ci) });
     if (g.compare === 'control' && ci < 0) notes.push('Pick the condition to compare against.');
     const yLabel = g.yLabel || label;
+    // letters need every pair compared; otherwise the graph keeps its brackets
+    let pText = g.pText;
+    let letters = null;
+    if (pText === 'letters') {
+      if (g.compare !== 'all') { pText = 'stars'; notes.push('Letters need every pair of conditions compared — set “compare” to all pairs.'); }
+      else {
+        const tested = Array.from(new Set(stats.comparisons.flatMap(x => [x.a, x.b])));
+        letters = FM.groupStats.letters(shown.length, tested, stats.summary.map(s => s.mean), stats.comparisons);
+      }
+    }
     const model = {
-      title: g.name || '', yLabel, kind: g.kind, error: g.error, showNs: !!g.showNs, showValues: !!g.showValues, pText: g.pText, sets, comparisons: stats.comparisons,
+      title: g.name || '', yLabel, kind: g.kind, error: g.error, showNs: !!g.showNs, showValues: !!g.showValues, pText, letters, sets, comparisons: stats.comparisons,
       groups: shown.map((e, i) => ({ name: e.group.name, color: e.group.color,
         values: e.rows.filter(r => finite(r.value)).map(r => ({ v: r.value, label: r.name })), summary: stats.summary[i] })),
     };
@@ -10002,6 +10144,821 @@ FM.store = (function () {
   }
 
   FM.gatingml = { parse, importInto, export: exportXML, ellipseFrom };
+})(FM);
+
+/* --- core/pyexport.js --- */
+/* Export an analysis as a Python script that repeats it with FlowKit.
+ *
+ * FlowKit (White et al., Front. Immunol. 2021; github.com/whitews/FlowKit) is the open-source
+ * Python library that implements the ISAC Gating-ML 2.0 standard. The script it gets is meant to
+ * be read: one setting to edit (where the FCS files are), then numbered sections in the order of
+ * a flow analysis — samples, compensation, scales, gates, gating, statistics — each commented.
+ *
+ * What makes the numbers the same as FlowMate's:
+ *   - gates are written in instrument units, each with the scale it was drawn on; FlowKit
+ *     evaluates a polygon or an ellipse on that scale, as FlowMate does. FlowMate's scales are
+ *     FlowKit's transforms up to a straight-line rescaling (biex: FlowKit's channel = 4096 × ours),
+ *     so a shape drawn on one is the same shape on the other.
+ *   - compensation: the files' own matrices ('FCS'), none, or the analysis's matrix with any hand
+ *     corrections folded in (S' = (I + A) S); spectral unmixing is written out in NumPy.
+ *   - statistics use the definitions in stats.js (linear-interpolated quantiles, SD with n − 1,
+ *     geometric mean over positive values, FlowJo's robust CV).
+ *
+ * exportPython(ws) → { code, filename, warnings }
+ */
+(function (FM) {
+  'use strict';
+
+  // ------------------------------------------------------------- literals
+  /** A Python string literal. JSON's escapes are all valid in Python. */
+  const str = s => JSON.stringify(String(s));
+  /** A Python number literal; None for a missing value. */
+  function num(v) {
+    if (v == null || Number.isNaN(v)) return 'None';
+    if (v === Infinity) return 'float("inf")';
+    if (v === -Infinity) return '-float("inf")';
+    const s = String(+(+v).toPrecision(12));
+    return s.indexOf('e') >= 0 ? s.replace('e+', 'e') : s;
+  }
+  const list = (a, f) => '[' + a.map(f || num).join(', ') + ']';
+  const pad = (s, n) => (s.length >= n ? s : s + ' '.repeat(n - s.length));
+  const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'analysis';
+
+  // --------------------------------------------------------------- scales
+  const SCALE_WORD = { lin: 'linear', log: 'log', logicle: 'logicle', asinh: 'arcsinh', hyperlog: 'hyperlog', biex: 'biex' };
+
+  /** The FlowKit transform for a FlowMate scale, as Python source; null for linear. */
+  function transformCode(spec) {
+    if (!spec || spec.type === 'lin') return null;
+    if (spec.type === 'log') return 'fk.transforms.LogTransform(param_t=' + num(spec.max) + ', param_m=' + num(Math.log10(spec.max / spec.min)) + ')';
+    if (spec.type === 'logicle') return 'fk.transforms.LogicleTransform(param_t=' + num(spec.T) + ', param_w=' + num(spec.W) + ', param_m=' + num(spec.M) + ', param_a=' + num(spec.A || 0) + ')';
+    if (spec.type === 'hyperlog') return 'fk.transforms.HyperlogTransform(param_t=' + num(spec.T) + ', param_w=' + num(spec.W) + ', param_m=' + num(spec.M) + ', param_a=' + num(spec.A || 0) + ')';
+    if (spec.type === 'asinh') {
+      // FlowMate's arcsinh (cofactor c, from min to max) is Gating-ML's fasinh with these parameters
+      const c = spec.cofactor;
+      return 'fk.transforms.AsinhTransform(param_t=' + num(spec.max) + ', param_m=' + num(Math.asinh(spec.max / c) / Math.LN10) + ', param_a=' + num(-Math.asinh(spec.min / c) / Math.LN10) + ')';
+    }
+    if (spec.type === 'biex') return 'fk.transforms.WSPBiexTransform(negative=' + num(spec.neg || 0) + ', width=' + num(spec.width) + ', positive=' + num(spec.pos) + ', max_value=' + num(spec.max) + ')';
+    return undefined;
+  }
+
+  /** FlowMate's plot position t = a · z + b, where z is FlowKit's transformed value. */
+  function affine(spec) {
+    if (!spec || spec.type === 'lin') { const w = (spec && spec.max - spec.min) || 1; return { a: 1 / w, b: -(spec ? spec.min : 0) / w }; }
+    if (spec.type === 'biex') return { a: 1 / 4096, b: 0 };
+    return { a: 1, b: 0 };
+  }
+
+  function describeScale(spec) {
+    if (!spec || spec.type === 'lin') return 'linear';
+    const f = v => String(+(+v).toPrecision(4));
+    if (spec.type === 'logicle') return 'logicle (T ' + f(spec.T) + ', W ' + f(spec.W) + ', M ' + f(spec.M) + (spec.A ? ', A ' + f(spec.A) : '') + ')';
+    if (spec.type === 'log') return 'log (' + f(spec.min) + ' to ' + f(spec.max) + ')';
+    if (spec.type === 'asinh') return 'arcsinh (cofactor ' + f(spec.cofactor) + ')';
+    if (spec.type === 'biex') return 'biex (width ' + f(spec.width) + ', ' + f(spec.pos) + ' decades)';
+    return SCALE_WORD[spec.type] || spec.type;
+  }
+
+  // --------------------------------------------------------------- export
+  function exportPython(ws, opts) {
+    opts = opts || {};
+    const doc = ws.doc;
+    const warnings = [];
+    const L = [];                       // the script, line by line
+    const w = (...lines) => { lines.forEach(l => L.push(l)); };
+    const today = opts.date || new Date().toISOString().slice(0, 10);
+    const samples = ws.samples;
+    const fileOf = s => s.name;
+    const groupName = id => (ws.group(id) || {}).name || id;
+
+    // ---- populations: path strings, the FlowJo way ("Cells/Singlets/CD4+")
+    const gates = doc.gates.slice();
+    const byId = new Map(gates.map(g => [g.id, g]));
+    const pathOf = id => (id ? ws.gatePath(id).map(g => g.name).join('/') : 'All events');
+    if (gates.some(g => g.name.indexOf('/') >= 0)) warnings.push('A population name holds "/", which also separates the levels of a population path in the script; the names are kept as they are.');
+
+    // order: a gate after its parent and after the gates a Boolean gate combines
+    const ordered = [], seen = new Set();
+    const visit = g => {
+      if (!g || seen.has(g.id)) return;
+      seen.add(g.id);
+      if (g.parent) visit(byId.get(g.parent));
+      if (g.type === 'bool') g.bool.terms.forEach(t => visit(byId.get(t.id)));
+      ordered.push(g);
+    };
+    gates.forEach(visit);
+
+    // ---- compensation
+    const comp = doc.comp || FM.comp.defaultComp();
+    const mat = comp.active !== 'file' && comp.active !== 'none' ? FM.comp.matrixById(ws, comp.active) : null;
+    const mode = comp.active === 'none' || (!mat && comp.active !== 'file') ? 'none' : mat ? (mat.kind === 'spectral' ? 'spectral' : 'matrix') : 'file';
+    const fileSpillChannels = new Set();
+    samples.forEach(s => { if (s.spill) s.spill.params.forEach(p => fileSpillChannels.add(p)); });
+    const noFileMatrix = mode === 'file' && !fileSpillChannels.size;
+    const compMode = noFileMatrix ? 'none' : mode;
+
+    // ---- scales used by polygons and ellipses (rectangles, ranges and quadrants need none)
+    const scales = [];                  // { id, spec, code }
+    function scaleId(param, spec) {
+      const code = transformCode(spec);
+      if (code == null) return null;
+      if (code === undefined) { warnings.push('The ' + spec.type + ' scale of ' + param + ' has no FlowKit equivalent.'); return null; }
+      let s = scales.find(x => x.code === code && x.param === param);
+      if (!s) {
+        const base = param + ' ' + (SCALE_WORD[spec.type] || spec.type);
+        let id = base, k = 2;
+        while (scales.some(x => x.id === id)) id = base + ' ' + (k++);
+        s = { id, param, spec, code };
+        scales.push(s);
+      }
+      return s.id;
+    }
+
+    // ---- gates as Python
+    const gateBlocks = [];
+    const custom = [];                  // per-well copies
+    const scoped = [];
+    const doneQuads = new Set();
+
+    function dimCode(param, opt) {
+      opt = opt || {};
+      const args = [str(param)];
+      if (opt.scale) args.push('scale=' + str(opt.scale));
+      if (opt.low != null && Number.isFinite(opt.low)) args.push('low=' + num(opt.low));
+      if (opt.high != null && Number.isFinite(opt.high)) args.push('high=' + num(opt.high));
+      if (opt.raw) args.push('compensated=False');
+      return 'axis(' + args.join(', ') + ')';
+    }
+    const rawAxis = (g, which) => !!(g.uncomp && g.uncomp.indexOf(which) >= 0);
+    const extraDims = g => (g.extra || []).map(c => dimCode(c.p, { low: c.lo, high: c.hi }));
+
+    /** The FlowKit gate for g (with geometry `geo`, a per-well copy or the shared gate) as Python lines. */
+    function shapeCode(g, geo, name) {
+      const out = [];
+      const comp = g.outside ? ', use_complement=True' : '';
+      if (geo.type === 'range') {
+        const [lo, hi] = FM.gating.span(geo.range.lo, geo.range.hi);
+        out.push('fk.gates.RectangleGate(' + str(name) + ', dimensions=[',
+          '    ' + [dimCode(g.x, { low: lo, high: hi, raw: rawAxis(g, 'x') })].concat(extraDims(g)).join(',\n    ') + ']' + comp + ')');
+      } else if (geo.type === 'rect') {
+        const [x0, x1] = FM.gating.span(geo.rect.x0, geo.rect.x1), [y0, y1] = FM.gating.span(geo.rect.y0, geo.rect.y1);
+        out.push('fk.gates.RectangleGate(' + str(name) + ', dimensions=[',
+          '    ' + [dimCode(g.x, { low: x0, high: x1, raw: rawAxis(g, 'x') }), dimCode(g.y, { low: y0, high: y1, raw: rawAxis(g, 'y') })].concat(extraDims(g)).join(',\n    ') + ']' + comp + ')');
+      } else if (geo.type === 'quad') {
+        const right = geo.corner === 'UR' || geo.corner === 'LR', upper = geo.corner === 'UR' || geo.corner === 'UL';
+        out.push('fk.gates.RectangleGate(' + str(name) + ', dimensions=[',
+          '    ' + dimCode(g.x, right ? { low: geo.quad.cx, raw: rawAxis(g, 'x') } : { high: geo.quad.cx, raw: rawAxis(g, 'x') }) + ',',
+          '    ' + dimCode(g.y, upper ? { low: geo.quad.cy, raw: rawAxis(g, 'y') } : { high: geo.quad.cy, raw: rawAxis(g, 'y') }) + '])');
+      } else if (geo.type === 'polygon') {
+        const sx = scaleId(g.x, geo.xScale), sy = scaleId(g.y, geo.yScale);
+        const pts = geo.verts.map(v => '(' + num(v[0]) + ', ' + num(v[1]) + ')');
+        const rows = [];
+        for (let i = 0; i < pts.length; i += 4) rows.push('        ' + pts.slice(i, i + 4).join(', ') + ',');
+        out.push('fk.gates.PolygonGate(' + str(name) + ',',
+          '    dimensions=[' + dimCode(g.x, { scale: sx, raw: rawAxis(g, 'x') }) + ', ' + dimCode(g.y, { scale: sy, raw: rawAxis(g, 'y') }) + '],',
+          sx || sy ? '    vertices=on_scales(' + (sx ? str(sx) : 'None') + ', ' + (sy ? str(sy) : 'None') + ', [' : '    vertices=[',
+          ...rows,
+          (sx || sy ? '    ])' : '    ]') + comp + ')');
+      } else if (geo.type === 'ellipse') {
+        const sx = scaleId(g.x, geo.xScale), sy = scaleId(g.y, geo.yScale);
+        // FlowMate holds the ellipse on the plot (t, from 0 to 1); FlowKit wants it in the
+        // transform's own units z, where t = a·z + b on each axis
+        const d = FM.gating.ellipseDisplay(geo);
+        const ax = affine(sx ? geo.xScale : geo.xScale), ay = affine(sy ? geo.yScale : geo.yScale);
+        const c = Math.cos(d.angle), s = Math.sin(d.angle);
+        const A = d.rx * d.rx * c * c + d.ry * d.ry * s * s, B = (d.rx * d.rx - d.ry * d.ry) * c * s, C = d.rx * d.rx * s * s + d.ry * d.ry * c * c;
+        const mx = (d.tcx - ax.b) / ax.a, my = (d.tcy - ay.b) / ay.a;
+        out.push('fk.gates.EllipsoidGate(' + str(name) + ',',
+          '    dimensions=[' + dimCode(g.x, { scale: sx, raw: rawAxis(g, 'x') }) + ', ' + dimCode(g.y, { scale: sy, raw: rawAxis(g, 'y') }) + '],',
+          '    coordinates=[' + num(mx) + ', ' + num(my) + '],          # centre, on the scales above',
+          '    covariance_matrix=[[' + num(A / (ax.a * ax.a)) + ', ' + num(B / (ax.a * ay.a)) + '],',
+          '                       [' + num(B / (ax.a * ay.a)) + ', ' + num(C / (ay.a * ay.a)) + ']],',
+          '    distance_square=1)');
+      }
+      return out;
+    }
+
+    /** "polygon on FSC-A (linear) × FSC-H (linear)" */
+    function shapeWords(g) {
+      const kind = { polygon: 'polygon', rect: 'rectangle', range: 'range', ellipse: 'ellipse', quad: 'quadrant' }[g.type] || g.type;
+      const ax = (p, spec) => p + (spec && (g.type === 'polygon' || g.type === 'ellipse') ? ' (' + describeScale(spec) + ')' : '');
+      return kind + ' on ' + ax(g.x, g.xScale) + (g.y ? ' × ' + ax(g.y, g.yScale) : '') + (g.outside ? ' — the events outside it' : '');
+    }
+
+    ordered.forEach(g => {
+      const parent = pathOf(g.parent);
+      const block = [];
+      if (FM.scope.isScoped(g)) {
+        const sc = g.scope;
+        scoped.push('ONLY_IN[' + str(pathOf(g.id)) + '] = {"conditions": ' + list((sc.groups || []).map(groupName), str) + ', "files": ' + list((sc.samples || []).map(k => fileOf(ws.sample(k) || { name: k })), str) + '}');
+      }
+      if (g.type === 'bool') {
+        const terms = g.bool.terms;
+        const not1 = terms.length === 1 && terms[0].not;
+        const type = not1 ? 'not' : g.bool.op === 'or' ? 'or' : 'and';
+        const refs = terms.map(t => 'ref(' + str(pathOf(t.id)) + (t.not && !not1 ? ', complement=True' : '') + ')');
+        const words = not1 ? 'NOT ' + pathOf(terms[0].id) : terms.map(t => (t.not ? 'NOT ' : '') + pathOf(t.id)).join(type === 'or' ? ' OR ' : ' AND ');
+        block.push('# ' + pathOf(g.id) + ' = ' + words,
+          'add(fk.gates.BooleanGate(' + str(g.name) + ', bool_type=' + str(type) + ', gate_refs=[' + refs.join(', ') + ']),',
+          '    parent=' + str(parent) + ')');
+        gateBlocks.push(block);
+        return;
+      }
+      if (g.type === 'quad') {
+        if (doneQuads.has(g.link)) return;
+        doneQuads.add(g.link);
+        const set = gates.filter(q => q.link === g.link);
+        block.push('# Quadrants on ' + g.x + ' × ' + g.y + ', split at ' + g.x + ' = ' + num(g.quad.cx) + ' and ' + g.y + ' = ' + num(g.quad.cy) + '.',
+          '# The four quadrants share the split; each is written as a rectangle open on two sides.');
+        set.forEach(q => {
+          const code = shapeCode(q, q, q.name);
+          block.push('add(' + code[0], ...code.slice(1, -1), code[code.length - 1] + ',', '    parent=' + str(parent) + ')');
+        });
+        gateBlocks.push(block);
+        set.forEach(q => perWell(q, parent));
+        return;
+      }
+      if (g.type === 'ellipse' && g.outside) {
+        // FlowKit's ellipse has no "outside" switch: the ellipse, then NOT of it
+        const shape = Object.assign({}, g, { outside: false });
+        const code = shapeCode(shape, shape, g.name + ' (shape)');
+        block.push('# ' + pathOf(g.id) + ': ' + shapeWords(g),
+          'add(' + code[0], ...code.slice(1, -1), code[code.length - 1] + ',', '    parent=' + str(parent) + ')',
+          'add(fk.gates.BooleanGate(' + str(g.name) + ', bool_type="not", gate_refs=[ref(' + str((parent === 'All events' ? '' : parent + '/') + g.name + ' (shape)') + ')]),',
+          '    parent=' + str(parent) + ')');
+        gateBlocks.push(block);
+        if (g.perWell && Object.keys(g.perWell).length) warnings.push(g.name + ': the per-well copies of an "outside" ellipse were not exported.');
+        return;
+      }
+      if ((g.type === 'polygon' || g.type === 'ellipse') && g.extra && g.extra.length) warnings.push(g.name + ': its extra bounds on other channels were left out (FlowKit polygons and ellipses have two axes).');
+      const code = shapeCode(g, g, g.name);
+      block.push('# ' + pathOf(g.id) + ': ' + shapeWords(g),
+        'add(' + code[0], ...code.slice(1, -1), code[code.length - 1] + ',', '    parent=' + str(parent) + ')');
+      gateBlocks.push(block);
+      perWell(g, parent);
+    });
+
+    function perWell(g, parent) {
+      if (!g.perWell) return;
+      Object.keys(g.perWell).forEach(key => {
+        const s = ws.sample(key);
+        if (!s || !FM.gating.overrideOf(g, key)) return;
+        const geo = FM.gating.gateFor(g, key);
+        const code = shapeCode(g, geo, g.name);
+        custom.push(['# ' + pathOf(g.id) + ' in ' + (s.well || s.name) + ' only',
+          'add(' + code[0], ...code.slice(1, -1), code[code.length - 1] + ',', '    parent=' + str(parent) + ', file=' + str(fileOf(s)) + ')']);
+      });
+    }
+
+    // ---- statistics: Measure tables, then metrics
+    const tables = (doc.tables || []).filter(t => (t.columns || []).length);
+    const STAT_FN = { count: 'count', freq_parent: 'percent_of_parent', freq_total: 'percent_of', freq_of: 'percent_of' };
+    function statCall(c) {
+      const pop = str(pathOf(c.pop));
+      if (c.pop && !byId.get(c.pop)) return 'float("nan")';
+      if (c.stat === 'count') return 'count(f, ' + pop + ')';
+      if (c.stat === 'freq_parent') return 'percent_of_parent(f, ' + pop + ')';
+      if (c.stat === 'freq_total') return 'percent_of(f, ' + pop + ', "All events")';
+      if (c.stat === 'freq_of') return 'percent_of(f, ' + pop + ', ' + str(pathOf(c.of || null)) + ')';
+      return 'statistic(f, ' + pop + ', ' + str(c.param || '') + ', ' + str(c.stat) + ')';
+    }
+    const usesEvents = tables.some(t => t.columns.some(c => !FM.statTables.isFormula(c) && !STAT_FN[c.stat])) ||
+      (doc.metrics || []).some(m => { try { return FM.expr.references(m.expr).params.size > 0; } catch (_) { return false; } });
+
+    // Python precedence: + - 1, * / 2, unary minus 3, ** 4, atoms 5
+    const PREC = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 4 };
+    const precOf = n => (n.k === 'bin' ? PREC[n.op] : n.k === 'neg' ? 3 : n.k === 'num' && n.v < 0 ? 3 : 5);
+    function binary(n, go) {
+      const p = PREC[n.op];
+      const wrap = (c, right) => {
+        const q = precOf(c);
+        const need = n.op === '^' ? q <= 4 : (q < p || (right && q === p && (n.op === '-' || n.op === '/')));
+        return need ? '(' + go(c) + ')' : go(c);
+      };
+      return wrap(n.a, false) + ' ' + (n.op === '^' ? '**' : n.op) + ' ' + wrap(n.b, true);
+    }
+    // formula column → pandas expression over the table's columns, named by their letters
+    function formulaPy(tree, label) {
+      const go = n => {
+        switch (n.k) {
+          case 'num': return num(n.v);
+          case 'ref': return label(n.id);
+          case 'neg': return '-' + (precOf(n.a) < 3 ? '(' + go(n.a) + ')' : go(n.a));
+          case 'bin': return binary(n, go);
+          case 'fn1': return { log: 'np.log10', log10: 'np.log10', ln: 'np.log', log2: 'np.log2', sqrt: 'np.sqrt', abs: 'np.abs', exp: 'np.exp' }[n.name] + '(' + go(n.a) + ')';
+          case 'fnv': return n.args.slice(1).reduce((acc, a) => (n.name === 'min' ? 'np.minimum(' : 'np.maximum(') + acc + ', ' + go(a) + ')', go(n.args[0]));
+          case 'round': return 'round_half_away(' + go(n.args[0]) + ', ' + (n.args[1] ? go(n.args[1]) : '0') + ')';
+          case 'gmean': return 'condition_mean(table, ' + label(n.id) + ', ' + str(n.group) + ')';
+        }
+        return 'float("nan")';
+      };
+      return go(tree);
+    }
+    // metric expression → Python over one file f
+    function metricPy(ast) {
+      const popPath = nm => {
+        if (FM.expr.ROOT_NAMES.includes(String(nm).trim().toLowerCase())) return 'All events';
+        const id = ws.popIdByName(nm);
+        return id ? pathOf(id) : nm;
+      };
+      const go = n => {
+        switch (n.k) {
+          case 'num': return num(n.v);
+          case 'neg': return '-' + (precOf(n.a) < 3 ? '(' + go(n.a) + ')' : go(n.a));
+          // FlowMate's a / b is empty when b is 0; a literal non-zero divisor needs no guard
+          case 'bin': return n.op === '/' && !(n.b.k === 'num' && n.b.v !== 0) ? 'divide(' + go(n.a) + ', ' + go(n.b) + ')' : binary(n, go);
+          case 'call': {
+            const a = n.args;
+            if (n.fn === 'count') return 'count(f, ' + str(popPath(a[0].v)) + ')';
+            if (n.fn === 'pct') return 'percent_of_parent(f, ' + str(popPath(a[0].v)) + ')';
+            if (n.fn === 'pctTotal') return 'percent_of(f, ' + str(popPath(a[0].v)) + ', "All events")';
+            if (n.fn === 'pctOf') return 'percent_of(f, ' + str(popPath(a[0].v)) + ', ' + str(popPath(a[1].v)) + ')';
+            if (FM.expr.STAT_FNS[n.fn]) return 'statistic(f, ' + str(popPath(a[0].v)) + ', ' + str(a[1].v) + ', ' + str(n.fn) + ')';
+            const m = { log: 'np.log', ln: 'np.log', log10: 'np.log10', log2: 'np.log2', sqrt: 'np.sqrt', abs: 'np.abs', exp: 'np.exp', min: 'min', max: 'max' }[n.fn];
+            return m + '(' + a.map(go).join(', ') + ')';
+          }
+        }
+        return 'float("nan")';
+      };
+      return go(ast);
+    }
+
+    // =================================================================== script
+    const title = doc.name || 'Untitled experiment';
+    const fname = slug(title) + '_flowkit.py';
+    const nGates = gates.length;
+    const outputs = [['populations.csv', 'every population in every sample: events, % of parent, % of total']];
+    tables.forEach(t => outputs.push([slug(t.name || 'table') + '.csv', 'the Measure table “' + (t.name || 'Table') + '”']));
+    if ((doc.metrics || []).length) outputs.push(['metrics.csv', 'the metrics defined in FlowMate']);
+
+    w('#!/usr/bin/env python3',
+      '"""',
+      title,
+      '='.repeat(Math.min(78, Math.max(8, title.length))),
+      'The gating and statistics of this FlowMate analysis, repeated in Python with FlowKit.',
+      '',
+      'Exported from ' + (FM.appName || 'FlowMate') + ' ' + (FM.version || '') + ' on ' + today + ': ' + samples.length + ' FCS file' + (samples.length === 1 ? '' : 's') + ', ' + nGates + ' gate' + (nGates === 1 ? '' : 's') + '.',
+      '',
+      'FlowKit is an open-source Python library for flow cytometry that implements the',
+      'ISAC Gating-ML 2.0 standard (White et al., Frontiers in Immunology 2021,',
+      'https://github.com/whitews/FlowKit). With the same FCS files, this script gives the',
+      'same numbers as FlowMate, so anyone can check or reuse the analysis.',
+      '',
+      'HOW TO RUN',
+      '  1. Install Python 3.9 or newer, then the two libraries:',
+      '         pip install flowkit pandas',
+      '  2. Set FCS_FOLDER below to the folder that holds the FCS files.',
+      '  3. Run the script:',
+      '         python ' + fname,
+      '     (or give the folder on the command line:  python ' + fname + ' path/to/fcs/folder)',
+      '',
+      'WHAT IT WRITES (into OUTPUT_FOLDER)',
+      ...outputs.map(([f, d]) => '  ' + pad(f, 22) + d),
+      '',
+      'THE STEPS',
+      '  1. Settings       where the FCS files are',
+      '  2. Samples        which file is which well and condition',
+      '  3. Compensation   ' + { none: 'none: the data are used as recorded', file: 'each file\'s own spillover matrix ($SPILLOVER)', matrix: 'one spillover matrix for every file', spectral: 'spectral unmixing by least squares' }[compMode],
+      '  4. Scales         the axis scales the gates were drawn on',
+      '  5. Gates          the gating strategy, from the top of the hierarchy down',
+      '  6. Gating         every file is read and gated',
+      '  7. Statistics     counts, frequencies and channel statistics, saved as CSV',
+      '"""',
+      '',
+      'import os',
+      'import sys',
+      '',
+      'import numpy as np',
+      'import pandas as pd',
+      'import flowkit as fk',
+      '',
+      '',
+      '# =============================================================================',
+      '# 1. Settings',
+      '# =============================================================================',
+      '',
+      '# The folder that holds the FCS files. This is the only line you need to change.',
+      'FCS_FOLDER = r"' + (opts.folder || 'C:/path/to/your/fcs/files') + '"',
+      '',
+      '# Where the result tables are written (created if needed).',
+      'OUTPUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "' + slug(title) + '_results")',
+      '',
+      'if len(sys.argv) > 1:          # a folder given on the command line wins',
+      '    FCS_FOLDER = sys.argv[1]',
+      '',
+      '',
+      '# =============================================================================',
+      '# 2. Samples',
+      '# =============================================================================',
+      '',
+      '# Every FCS file of the analysis, the plate well it came from and its condition.',
+      '# Excluded files are still gated; they are marked in the results.');
+    const fw = Math.max(12, ...samples.map(s => str(fileOf(s)).length + 1));
+    w('SAMPLES = pd.DataFrame([',
+      '    # ' + pad('file', fw - 2) + '  ' + pad('well', 7) + pad('condition', 22) + 'excluded');
+    samples.forEach(s => {
+      const g = ws.groupOf(s.key), info = ws.wellInfo(s.key);
+      w('    (' + pad(str(fileOf(s)) + ',', fw) + ' ' + pad((s.well ? str(s.well) : 'None') + ',', 7) + pad((g ? str(g.name) : 'None') + ',', 22) + (info.excluded ? 'True' : 'False') + '),' + (info.excluded && info.reason ? '   # ' + String(info.reason).replace(/[\r\n]+/g, ' ') : ''));
+    });
+    w('], columns=["file", "well", "condition", "excluded"])',
+      '');
+
+    // ---- 3. compensation
+    w('',
+      '# =============================================================================',
+      '# 3. Compensation',
+      '# =============================================================================',
+      '');
+    if (compMode === 'none') {
+      w(noFileMatrix ? '# None of these files carries a spillover matrix ($SPILLOVER), so the values are' : '# No compensation: gates and statistics use the values as recorded.',
+        ...(noFileMatrix ? ['# used as recorded.'] : []),
+        'COMPENSATION = None',
+        'COMPENSATED_CHANNELS = []');
+    } else if (compMode === 'file') {
+      w('# Each file is compensated with the spillover matrix the cytometer saved in it',
+        '# ($SPILLOVER). Gating-ML calls this reference "FCS". These channels are compensated:',
+        'COMPENSATION = "FCS"',
+        'COMPENSATED_CHANNELS = ' + list([...fileSpillChannels], str));
+    } else if (compMode === 'matrix') {
+      const k = mat.params.length;
+      let S = mat.spill;
+      if (mat.adjust && mat.adjust.some(r => r.some(v => v))) {
+        // compensated = raw · S⁻¹ · (I + A)⁻¹ = raw · ((I + A) S)⁻¹
+        const IA = FM.unmix.identity(k).map((row, i) => row.map((v, j) => (i === j ? 1 : (mat.adjust[i] && Number.isFinite(mat.adjust[i][j]) ? mat.adjust[i][j] : 0))));
+        S = FM.unmix.mul(IA, mat.spill);
+        w('# The spillover matrix “' + mat.name + '”, with the corrections made by hand in FlowMate',
+          '# already folded in. Row i: how much of the dye read in detector i spills into each detector.');
+      } else {
+        w('# The spillover matrix “' + mat.name + '”. Row i: how much of the dye read in detector i',
+          '# spills into each detector (1 on the diagonal).');
+      }
+      const cw = Math.max(...S.flat().map(v => num(v).length));
+      w('SPILLOVER_DETECTORS = ' + list(mat.params, str),
+        'SPILLOVER = fk.Matrix(np.array([',
+        ...S.map(row => '    [' + row.map(v => num(v).padStart(cw)).join(', ') + '],'),
+        ']), detectors=SPILLOVER_DETECTORS, fluorochromes=SPILLOVER_DETECTORS)',
+        'COMPENSATION = "spillover"',
+        'COMPENSATED_CHANNELS = SPILLOVER_DETECTORS');
+    } else {
+      const k = mat.dyes.length;
+      const names = mat.dyes.map(d => FM.comp.outName(samples[0] ? (samples[0].raw || samples[0].data) : {}, d.label));
+      w('# Spectral unmixing: each event is fitted as a mix of the dyes\' signatures (how each',
+        '# dye\'s light spreads over the detectors, measured on single-stain controls) by',
+        '# ordinary least squares. Each dye becomes a new channel, named after the dye.',
+        'UNMIX_DETECTORS = ' + list(mat.params, str),
+        'DYES = ' + list(names, str),
+        'SIGNATURES = np.array([          # one row per dye, one column per detector, peak = 1',
+        ...mat.dyes.map(d => '    ' + list(d.signature) + ',   # ' + d.label),
+        '])');
+      const A = mat.adjust && mat.adjust.some(r => r.some(v => v)) ? mat.adjust : null;
+      w('# Corrections made by hand in FlowMate: row i, column j = the share of dye i still',
+        '# showing in dye j after unmixing (zero when none were made).',
+        'CORRECTIONS = np.array([',
+        ...Array.from({ length: k }, (_, i) => '    ' + list(Array.from({ length: k }, (__, j) => (i === j || !A || !A[i] || !Number.isFinite(A[i][j]) ? 0 : A[i][j]))) + ','),
+        '])',
+        '',
+        'def unmix(sample):',
+        '    """A new FlowKit Sample with one unmixed channel per dye added to the recorded ones."""',
+        '    events = sample.as_dataframe(source="raw")',
+        '    events.columns = sample.pnn_labels',
+        '    M = SIGNATURES                                    # dyes × detectors',
+        '    W = M.T @ np.linalg.inv(M @ M.T)                  # least-squares unmixing matrix',
+        '    W = W @ np.linalg.inv(np.eye(len(DYES)) + CORRECTIONS)',
+        '    dyes = events[UNMIX_DETECTORS].to_numpy() @ W',
+        '    for j, dye in enumerate(DYES):',
+        '        events[dye] = dyes[:, j]',
+        '    return fk.Sample(events, sample_id=sample.id)',
+        '',
+        'COMPENSATION = None              # the unmixed channels are already free of spillover',
+        'COMPENSATED_CHANNELS = []');
+    }
+    if (usesEvents) {
+      w('', '',
+        'def compensated_events(sample):',
+        '    """Every event of a sample, compensated as the gates see it: a table with one',
+        '    column per channel, for the channel statistics in step 7."""');
+      if (compMode === 'file') {
+        w('    meta = sample.get_metadata()',
+          '    spill = meta.get("spillover", meta.get("spill"))',
+          '    if spill is None:',
+          '        values = sample.get_events(source="raw")',
+          '    else:',
+          '        detectors = [sample.pnn_labels[i] for i in sample.fluoro_indices]',
+          '        fluorochromes = [sample.pns_labels[i] for i in sample.fluoro_indices]',
+          '        values = fk.Matrix(spill, detectors, fluorochromes).apply(sample)');
+      } else if (compMode === 'matrix') {
+        w('    values = SPILLOVER.apply(sample)');
+      } else {
+        w('    values = sample.get_events(source="raw")');
+      }
+      w('    return pd.DataFrame(values, columns=sample.pnn_labels)');
+    }
+
+    // ---- 4. scales
+    w('', '',
+      '# =============================================================================',
+      '# 4. Scales',
+      '# =============================================================================',
+      '',
+      '# Polygon and ellipse gates are tested on the scale they were drawn on: a straight',
+      '# edge on a logicle plot is a curve in instrument units. These are those scales.',
+      '# Rectangles, ranges and quadrants do not depend on the scale, so they need none.');
+    if (scales.length) {
+      w('SCALES = {');
+      scales.forEach(s => w('    ' + str(s.id) + ': ' + s.code + ','));
+      w('}');
+    } else w('SCALES = {}');
+
+    // ---- 5. gates
+    w('', '',
+      '# =============================================================================',
+      '# 5. Gates',
+      '# =============================================================================',
+      '',
+      '# A population is named by its path from the top, the way FlowJo names it:',
+      '# "Cells/Singlets/CD4+" is CD4+ inside Singlets inside Cells. "All events" is the top.',
+      '# Gate positions are in instrument units, as FlowMate shows them on the axes.',
+      '',
+      'gating_strategy = fk.GatingStrategy()',
+      'for scale_id, transform in SCALES.items():',
+      '    gating_strategy.add_transform(scale_id, transform)');
+    if (compMode === 'matrix') w('gating_strategy.add_comp_matrix(COMPENSATION, SPILLOVER)');
+    w('',
+      'POPULATIONS = {"All events": ("root", ())}     # path → (gate name, FlowKit gate path)',
+      'ONLY_IN = {}                                   # populations gated in some samples only',
+      '',
+      '',
+      'def axis(channel, scale=None, low=None, high=None, compensated=True):',
+      '    """One axis of a gate: its channel, the scale it was drawn on and, for a',
+      '    rectangle or range, its bounds (an event counts if low <= value < high)."""',
+      '    if not compensated or COMPENSATION is None or channel not in COMPENSATED_CHANNELS:',
+      '        compensation = "uncompensated"',
+      '    else:',
+      '        compensation = COMPENSATION',
+      '    return fk.Dimension(channel, compensation_ref=compensation, transformation_ref=scale,',
+      '                        range_min=low, range_max=high)',
+      '',
+      '',
+      'def on_scales(x_scale, y_scale, points):',
+      '    """Gate corners in instrument units → positions on the plot\'s scales, which is',
+      '    where FlowKit tests a polygon."""',
+      '    xy = np.array(points, dtype=float)',
+      '    for k, scale in enumerate((x_scale, y_scale)):',
+      '        if scale is not None:',
+      '            xy[:, k] = SCALES[scale].apply(xy[:, [k]]).ravel()',
+      '    return xy.tolist()',
+      '',
+      '',
+      'def add(gate, parent="All events", file=None):',
+      '    """Add a gate under its parent population. With a file, the gate replaces the',
+      '    shared one in that file only (a well whose gate was adjusted by hand)."""',
+      '    parent_name, parent_path = POPULATIONS[parent]',
+      '    gate_path = parent_path + (parent_name,)',
+      '    gating_strategy.add_gate(gate, gate_path=gate_path, sample_id=file)',
+      '    path = gate.gate_name if parent == "All events" else parent + "/" + gate.gate_name',
+      '    POPULATIONS[path] = (gate.gate_name, gate_path)',
+      '',
+      '',
+      'def ref(population, complement=False):',
+      '    """A population used inside a Boolean gate (complement=True: NOT that population)."""',
+      '    name, gate_path = POPULATIONS[population]',
+      '    return {"ref": name, "path": gate_path, "complement": complement}',
+      '');
+    if (!gateBlocks.length) w('# (This analysis has no gates yet.)', '');
+    gateBlocks.forEach(b => { w('', ...b); });
+    if (custom.length) {
+      w('', '',
+        '# Wells whose gate was adjusted by hand: in these files the gate below replaces the',
+        '# shared one. Everything else about the gate (name, parent, axes) stays the same.');
+      custom.forEach(b => { w('', ...b); });
+    }
+    if (scoped.length) {
+      w('', '',
+        '# Populations gated in some conditions or files only. Elsewhere they have no number',
+        '# (an empty cell, not 0 %), and neither does anything inside them.',
+        ...scoped);
+    }
+
+    // ---- 6. gating
+    w('', '',
+      '# =============================================================================',
+      '# 6. Gating',
+      '# =============================================================================',
+      '',
+      'results = {}         # file → FlowKit gating results',
+      'total_events = {}    # file → events in the file, before any gate');
+    if (usesEvents) w('events = {}          # file → compensated event values, for channel statistics');
+    w('',
+      'for file in SAMPLES["file"]:',
+      '    path = os.path.join(FCS_FOLDER, file)',
+      '    if not os.path.exists(path):',
+      '        print("Missing:", path)',
+      '        continue',
+      '    # FlowKit applies the file\'s own scaling on reading ($PnE log amplification,',
+      '    # $PnG gain, and the $TIMESTEP of the time channel), as FlowMate does.',
+      '    sample = fk.Sample(path, sample_id=file, ignore_offset_error=True)');
+    if (mode === 'spectral') w('    sample = unmix(sample)');
+    w('    total_events[file] = sample.event_count',
+      '    results[file] = gating_strategy.gate_sample(sample)');
+    if (usesEvents) {
+      w('    events[file] = compensated_events(sample)');
+    }
+    w('    print("Gated", file)',
+      '',
+      'if not results:',
+      '    sys.exit("No FCS files found in " + FCS_FOLDER + " - check FCS_FOLDER at the top of this script.")');
+
+    // ---- 7. statistics
+    w('', '',
+      '# =============================================================================',
+      '# 7. Statistics',
+      '# =============================================================================',
+      '',
+      'def applies(file, population):',
+      '    """False where a population (or one above it) is gated in other samples only."""',
+      '    row = SAMPLES.set_index("file").loc[file]',
+      '    parts = population.split("/")',
+      '    for k in range(1, len(parts) + 1):',
+      '        scope = ONLY_IN.get("/".join(parts[:k]))',
+      '        if scope and row["condition"] not in scope["conditions"] and file not in scope["files"]:',
+      '            return False',
+      '    return True',
+      '',
+      '',
+      'def count(file, population):',
+      '    """Events in a population."""',
+      '    if file not in results or not applies(file, population):',
+      '        return np.nan',
+      '    if population == "All events":',
+      '        return total_events[file]',
+      '    name, gate_path = POPULATIONS[population]',
+      '    return int(results[file].get_gate_count(name, gate_path=gate_path))',
+      '',
+      '',
+      'def parent_of(population):',
+      '    return population.rsplit("/", 1)[0] if "/" in population else "All events"',
+      '',
+      '',
+      'def percent_of(file, population, ancestor):',
+      '    """Events in a population as a percentage of an ancestor population."""',
+      '    whole = count(file, ancestor)',
+      '    return 100.0 * count(file, population) / whole if whole else np.nan',
+      '',
+      '',
+      'def percent_of_parent(file, population):',
+      '    """% of parent: events in a population as a percentage of the one it was gated in."""',
+      '    return percent_of(file, population, parent_of(population))');
+    if (usesEvents) {
+      w('',
+        '',
+        'def statistic(file, population, channel, which):',
+        '    """A channel statistic over the events of a population:',
+        '    mean, median, gmean (geometric mean of the positive values), sd (n - 1),',
+        '    cv (100 × sd / mean) or rcv (robust CV, FlowJo\'s: half the 15.87th–84.13th',
+        '    percentile spread over the median, × 100). Quantiles interpolate linearly."""',
+        '    if file not in results or not applies(file, population) or channel not in events[file]:',
+        '        return np.nan',
+        '    values = events[file][channel].to_numpy(dtype=float)',
+        '    if population != "All events":',
+        '        name, gate_path = POPULATIONS[population]',
+        '        values = values[results[file].get_gate_membership(name, gate_path=gate_path)]',
+        '    if len(values) == 0:',
+        '        return np.nan',
+        '    if which == "mean":',
+        '        return values.mean()',
+        '    if which == "median":',
+        '        return np.median(values)',
+        '    if which == "gmean":',
+        '        positive = values[values > 0]',
+        '        return np.exp(np.log(positive).mean()) if len(positive) else np.nan',
+        '    sd = values.std(ddof=1) if len(values) > 1 else np.nan',
+        '    if which == "sd":',
+        '        return sd',
+        '    if which == "cv":',
+        '        mean = values.mean()',
+        '        return 100 * sd / abs(mean) if mean != 0 else np.nan',
+        '    if which == "rcv":',
+        '        median = np.median(values)',
+        '        p16, p84 = np.quantile(values, [0.1587, 0.8413])',
+        '        return 100 * 0.5 * (p84 - p16) / abs(median) if median != 0 else np.nan',
+        '    raise ValueError("Unknown statistic " + which)');
+    }
+    const usesRound = tables.some(t => t.columns.some(c => FM.statTables.isFormula(c) && /round\s*\(/i.test(c.expr)));
+    const usesCond = tables.some(t => t.columns.some(c => FM.statTables.isFormula(c) && /groupmean\s*\(/i.test(c.expr)));
+    if (tables.some(t => t.columns.some(c => FM.statTables.isFormula(c)))) {
+      w('', '',
+        'def finite(values):',
+        '    """A formula\'s result, with infinity (a division by zero) left empty, as in FlowMate."""',
+        '    return np.where(np.isinf(values), np.nan, values)');
+    }
+    if (usesRound) {
+      w('', '',
+        'def round_half_away(x, decimals):',
+        '    """Round half away from zero, as a spreadsheet does (numpy rounds half to even)."""',
+        '    scale = 10.0 ** decimals',
+        '    return np.sign(x) * np.floor(np.abs(x) * scale + 0.5) / scale');
+    }
+    if (usesCond) {
+      w('', '',
+        'def condition_mean(table, column, condition):',
+        '    """The mean of a column over the wells of one condition, excluded wells left out."""',
+        '    rows = (table["condition"].str.lower() == condition.lower()) & ~table["excluded"].astype(bool)',
+        '    return column[rows].mean()');
+    }
+    if ((doc.metrics || []).length) {
+      w('', '',
+        'def divide(a, b):',
+        '    """a / b, empty when b is 0 (as in FlowMate)."""',
+        '    return a / b if b != 0 else np.nan');
+    }
+
+    w('', '',
+      '# FlowMate leaves a cell empty where a number cannot be computed (a division by zero,',
+      '# the log of a negative value); here those are NaN, written as empty CSV fields.',
+      'np.seterr(divide="ignore", invalid="ignore")',
+      'os.makedirs(OUTPUT_FOLDER, exist_ok=True)',
+      '',
+      '# Every population in every sample.',
+      'rows = []',
+      'for file in results:',
+      '    info = SAMPLES.set_index("file").loc[file]',
+      '    for population in POPULATIONS:',
+      '        rows.append({"file": file, "well": info["well"], "condition": info["condition"],',
+      '                     "excluded": info["excluded"], "population": population,',
+      '                     "events": count(file, population),',
+      '                     "% of parent": percent_of_parent(file, population) if population != "All events" else np.nan,',
+      '                     "% of total": percent_of(file, population, "All events")})',
+      'populations = pd.DataFrame(rows)',
+      'populations.to_csv(os.path.join(OUTPUT_FOLDER, "populations.csv"), index=False)',
+      'print("Wrote populations.csv")');
+
+    tables.forEach(t => {
+      const cols = t.columns;
+      const ids = cols.map(c => c.id);
+      const labels = cols.map(c => FM.statTables.columnLabel(ws, c, t));
+      const letterOf = id => FM.formula.letter(ids.indexOf(id));
+      const file = slug(t.name || 'table') + '.csv';
+      const rowsCond = t.rows && t.rows !== 'samples' ? groupName(t.rows) : null;
+      const hasFormula = cols.some(c => FM.statTables.isFormula(c));
+      w('', '',
+        '# Measure table “' + (t.name || 'Table') + '”: one row per ' + (rowsCond ? 'well of ' + rowsCond : 'sample') + ', one column per statistic' + (hasFormula ? '.' : '.'),
+        ...(hasFormula ? ['# Columns are lettered as in FlowMate (A is the first); the formulas use the letters.'] : []),
+        'table = SAMPLES[SAMPLES["file"].isin(results)].copy()');
+      cols.forEach((c, j) => {
+        if (FM.statTables.isFormula(c)) return;
+        w('table[' + str(labels[j]) + '] = [' + statCall(c) + ' for f in table["file"]]' + (hasFormula ? '   # ' + FM.formula.letter(j) : ''));
+      });
+      if (hasFormula) {
+        const { order, cyclic } = FM.formula.order(cols);
+        const used = new Set();
+        const parsed = {};
+        order.forEach(j => {
+          try { if (!cyclic.has(cols[j].id)) { parsed[j] = FM.formula.parse(cols[j].expr); FM.formula.compile(cols[j].expr).refs.forEach(r => used.add(r)); } } catch (_) { /* reported below */ }
+        });
+        const defined = new Set();
+        const define = id => {
+          if (defined.has(id) || ids.indexOf(id) < 0) return;
+          defined.add(id);
+          w(letterOf(id) + ' = table[' + str(labels[ids.indexOf(id)]) + ']');
+        };
+        w('');
+        cols.forEach(c => { if (!FM.statTables.isFormula(c) && used.has(c.id)) define(c.id); });
+        order.forEach(j => {
+          const c = cols[j];
+          let py = null;
+          try { if (parsed[j]) py = formulaPy(parsed[j], letterOf); } catch (_) { py = null; }
+          if (!py) { warnings.push('The formula column “' + labels[j] + '” could not be translated; it is left empty.'); py = 'np.nan'; }
+          w('table[' + str(labels[j]) + '] = finite(' + py + ')   # ' + FM.formula.letter(j) + ' = ' + FM.statTables.formulaText(t, c));
+          if (used.has(c.id)) define(c.id);
+        });
+      }
+      if (rowsCond) w('table = table[table["condition"] == ' + str(rowsCond) + ']');
+      w('table.to_csv(os.path.join(OUTPUT_FOLDER, ' + str(file) + '), index=False)',
+        'print("Wrote ' + file + '")');
+    });
+
+    if ((doc.metrics || []).length) {
+      w('', '',
+        '# Metrics: one number per sample, from the formulas defined in FlowMate.',
+        'metrics = SAMPLES[SAMPLES["file"].isin(results)].copy()');
+      doc.metrics.forEach(m => {
+        let py;
+        try { py = metricPy(FM.expr.parse(m.expr)); } catch (e) { py = null; }
+        if (!py) { warnings.push('The metric “' + m.name + '” could not be translated.'); return; }
+        w('# ' + m.name + ' = ' + String(m.expr).replace(/[\r\n]+/g, ' '),
+          'metrics[' + str(m.name) + '] = [' + py + ' for f in metrics["file"]]');
+      });
+      w('metrics.to_csv(os.path.join(OUTPUT_FOLDER, "metrics.csv"), index=False)',
+        'print("Wrote metrics.csv")');
+    }
+    w('',
+      'print("Results are in", OUTPUT_FOLDER)',
+      '');
+
+    return { code: L.join('\n'), filename: fname, warnings };
+  }
+
+  FM.pyexport = { exportPython, transformCode };
 })(FM);
 
 /* --- core/wsp.js --- */
@@ -11677,7 +12634,128 @@ FM.store = (function () {
     return spec;
   }
 
-  FM.autofit = { pooled, fitSpec, fitScale, niceFloor };
+  /** The smallest and largest finite value of `param` in population `popId`, over every event
+   *  of every included well (no subsampling, so the true extremes are found). `posOnly` skips
+   *  values ≤ 0 (for a log axis). */
+  function extremes(ws, popId, param, posOnly) {
+    let lo = Infinity, hi = -Infinity;
+    ws.samples.forEach(s => {
+      const col = s.data[param];
+      if (!col || ws.wellInfo(s.key).excluded) return;
+      const idx = ws.indices(s, popId);
+      for (let i = 0; i < idx.length; i++) {
+        const v = col[idx[i]];
+        if (!Number.isFinite(v) || (posOnly && v <= 0)) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    });
+    return hi >= lo ? { lo, hi } : null;
+  }
+
+  /**
+   * Frame a plot tightly on every event of population `popId`, both axes at once: the smallest
+   * value sits exactly at the plot's lower-left corner and the largest `pad` (default 1%) of the
+   * axis span short of the far edge.
+   *
+   * Linear, log and arcsinh axes get that range outright (log and arcsinh measured on the plot).
+   * A logicle, hyperlog or biex axis has its bottom fixed by the transform's shape, so its top is
+   * set to the largest value and the plot is framed with a zoom window from the smallest one.
+   *
+   * → { specs: { [param]: spec }, win: { x0, x1, y0, y1 } | null } — win null when the ranges
+   *   alone do it; null when there are no events.
+   */
+  function fitCorner(ws, popId, params, pad) {
+    pad = pad == null ? 0.01 : pad;
+    const specs = {}, wins = [];
+    let needWin = false;
+    for (const param of params) {
+      const spec = ws.viewScale(popId, param);
+      if (!spec) return null;
+      const e = extremes(ws, popId, param, spec.type === 'log');
+      if (!e) return null;
+      const out = Object.assign({}, spec);
+      const t = spec.type;
+      if (t === 'lin') {
+        const span = Math.max(e.hi - e.lo, Math.abs(e.hi) * 1e-3, 1e-9);
+        out.min = e.lo; out.max = e.lo + span * (1 + pad);
+        wins.push([0, 1]);
+      } else if (t === 'log') {
+        const a = Math.log10(e.lo), b = Math.log10(e.hi), span = Math.max(b - a, 1e-3);
+        out.min = e.lo; out.max = Math.pow(10, a + span * (1 + pad));
+        wins.push([0, 1]);
+      } else if (t === 'asinh') {
+        const c = spec.cofactor || 150;
+        const a = Math.asinh(e.lo / c), b = Math.asinh(e.hi / c), span = Math.max(b - a, 1e-6);
+        out.min = e.lo; out.max = c * Math.sinh(a + span * (1 + pad));
+        wins.push([0, 1]);
+      } else if (t === 'logicle' || t === 'hyperlog' || t === 'biex') {
+        if (!(e.hi > 0)) return null;
+        if (t === 'biex') out.max = e.hi; else out.T = e.hi;
+        if (t === 'logicle') {
+          // a lower top can leave W or A out of range for M: shrink them until it is valid
+          for (let k = 0; k < 40; k++) {
+            try { new T.Logicle(out.T, out.W, out.M, out.A || 0); break; } catch (_) { out.W = Math.max(0, out.W * 0.8); out.A = (out.A || 0) * 0.8; }
+          }
+        }
+        const sc = T.makeScale(out);
+        const t0 = sc.fwd(e.lo), t1 = sc.fwd(e.hi);
+        wins.push([t0, t0 + (t1 - t0) * (1 + pad)]);
+        needWin = true;
+      } else return null;
+      specs[param] = out;
+    }
+    const win = needWin ? { x0: wins[0][0], x1: wins[0][1], y0: wins[1] ? wins[1][0] : 0, y1: wins[1] ? wins[1][1] : 1 } : null;
+    return { specs, win };
+  }
+
+  /** A logicle, hyperlog or biex spec with its top moved to `hi` (logicle W and A shrunk until valid). */
+  function withTop(spec, hi) {
+    const out = Object.assign({}, spec);
+    if (!(hi > 0)) return out;
+    if (spec.type === 'biex') out.max = hi; else out.T = hi;
+    if (spec.type === 'logicle') {
+      for (let k = 0; k < 40; k++) {
+        try { new T.Logicle(out.T, out.W, out.M, out.A || 0); break; } catch (_) { out.W = Math.max(0, out.W * 0.8); out.A = (out.A || 0) * 0.8; }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The scales for a box drawn on the plot: each axis then shows exactly the box's span.
+   * box: { x0, x1, y0, y1 } in plot (display) units of the current scales, as P.fromPx gives them;
+   * a histogram's box is read on x only. Linear, log and arcsinh axes get the box's values as
+   * their range; a logicle, hyperlog or biex axis gets its top there and a zoom window for the rest.
+   * → { specs: { [param]: spec }, win } like fitCorner; null when a spec is missing.
+   */
+  function scaleToBox(ws, popId, params, box) {
+    const specs = {}, wins = [];
+    let needWin = false;
+    for (let i = 0; i < params.length; i++) {
+      const param = params[i], spec = ws.viewScale(popId, param);
+      if (!spec) return null;
+      const t0 = Math.min(i ? box.y0 : box.x0, i ? box.y1 : box.x1), t1 = Math.max(i ? box.y0 : box.x0, i ? box.y1 : box.x1);
+      const sc = T.makeScale(spec);
+      const lo = sc.inv(t0), hi = sc.inv(t1);
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || !(hi > lo)) return null;
+      let out;
+      if (spec.type === 'lin' || spec.type === 'log' || spec.type === 'asinh') {
+        out = Object.assign({}, spec, { min: lo, max: hi });
+        wins.push([0, 1]);
+      } else {
+        out = withTop(spec, hi);
+        const s2 = T.makeScale(out);
+        wins.push([s2.fwd(lo), s2.fwd(hi)]);
+        needWin = true;
+      }
+      specs[param] = out;
+    }
+    const win = needWin ? { x0: wins[0][0], x1: wins[0][1], y0: wins[1] ? wins[1][0] : 0, y1: wins[1] ? wins[1][1] : 1 } : null;
+    return { specs, win };
+  }
+
+  FM.autofit = { pooled, fitSpec, fitScale, niceFloor, extremes, fitCorner, scaleToBox };
 })(FM);
 
 /* --- core/autogate.js --- */
@@ -13579,7 +14657,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       const p1 = toPx(L, Z.x1, 0);
       ctx.lineTo(p1[0], p1[1]);
       if (l.fill) { ctx.globalAlpha = 0.18; ctx.fillStyle = l.color; ctx.fill(); ctx.globalAlpha = 1; }
-      ctx.strokeStyle = l.color; ctx.lineWidth = l.fill ? 1.6 : 1.4;
+      ctx.strokeStyle = l.color; ctx.lineWidth = l.width || (l.fill ? 1.6 : 1.4);
       if (l.dash) ctx.setLineDash(l.dash);
       ctx.stroke();
       ctx.setLineDash([]);
@@ -14523,7 +15601,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   /**
    * model: { title?, yLabel, kind, error: 'sd'|'sem', groups: [{ name, color, values: [{ v, label }], summary }],
    *          sets: [[number|null per group]] (paired), comparisons: [{ a, b, p, stars }] (indices into groups),
-   *          showNs, pText: 'stars'|'exact' }
+   *          showNs, pText: 'stars'|'exact'|'letters', letters: [string per group] (with 'letters') }
    * → <svg> with width and height set, ready to show or serialise.
    */
   /** A value as written over a bar: whole numbers with separators, smaller ones to 3 significant digits. */
@@ -14569,6 +15647,9 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     let brackets = (model.comparisons || []).map(c => ({ i: Math.min(c.a, c.b), j: Math.max(c.a, c.b), p: c.p,
       label: model.pText === 'exact' ? FM.groupStats.pText(c.p).replace(/^(?=\d)/, 'P = ').replace(/^</, 'P < ').replace(/^>/, 'P > ') : c.stars }));
     if (!model.showNs) brackets = brackets.filter(b => b.p <= 0.05);
+    // letters replace the brackets: one string over each condition
+    const letters = model.pText === 'letters' && model.letters ? model.letters : null;
+    if (letters) brackets = [];
     // the value written over each condition: the mean (the median on a box plot), just above its bar,
     // error bar or box — brackets then stack above the label as they do above the data
     const valueOf = s => (kind === 'box' ? s.median : s.mean);
@@ -14587,7 +15668,8 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     });
     const STEP = 25, PADB = 12;
     const placed = FM.pubtext ? FM.pubtext.stackBrackets(brackets, tops, STEP, PADB) : [];
-    const minY = placed.length ? Math.min(...placed.map(b => b.y)) - 18 : 0;
+    const letterY = letters ? tops.map(y => y - 9) : null;
+    const minY = placed.length ? Math.min(...placed.map(b => b.y)) - 18 : letters ? Math.min(0, ...letterY) - 18 : 0;
     const top = 16 + titleH + Math.max(0, -minY);
     const H = top + dataH + bottom;
     const Y = v => top + Yd(v);
@@ -14676,6 +15758,12 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       const v = valueOf(g.summary);
       if (!finite(v)) return;
       svg.appendChild(txt(X(i), top + labelAt(g.summary), fmtValue(v), { class: 'sc-value', 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600 }));
+    });
+
+    // ---- letters
+    if (letters) groups.forEach((g, i) => {
+      if (!letters[i]) return;
+      svg.appendChild(txt(X(i), top + letterY[i], letters[i], { class: 'sc-letter', 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }));
     });
 
     // ---- brackets
@@ -14960,6 +16048,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   const ICONS = {
     pointer: 'M5 3l13 8-6 1.5L9 19z',
     polygon: 'M12 3l8 6-3 11H7L4 9z',
+    para: 'M8 5h13l-5 14H3z',
     rect: 'M4 6h16v12H4z',
     ellipse: 'M12 18.5c4.97 0 9-2.91 9-6.5s-4.03-6.5-9-6.5-9 2.91-9 6.5 4.03 6.5 9 6.5z',
     quad: 'M12 3v18M3 12h18M5 5h4v4H5z',
@@ -15005,6 +16094,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     enter: 'M9 10l-5 5 5 5M20 4v7a4 4 0 01-4 4H4',
     hist: 'M3 20h18M5 20V14M9 20V8M13 20V5M17 20V11M21 20v-4',
     layers: 'M12 2l10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5',
+    code: 'M8 6l-6 6 6 6M16 6l6 6-6 6',
     strategy: 'M2 6h6v6H2zM16 12h6v6h-6zM8 9h3a2 2 0 012 2v4h1.5M12.5 13l2 2-2 2',
     table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 10v9',
     beaker: 'M4.5 3h15M6 3v16a2 2 0 002 2h8a2 2 0 002-2V3M6 14h12',
@@ -15954,9 +17044,12 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     wellSel: [],               // wells picked on the Gate step's plate map, for bulk actions
     metricId: null,
     cmap: prefs.cmap || 'turbo',
-    gateLayout: prefs.gateLayout === 'sheet' ? 'sheet' : 'single',   // Gate step: one plot, or the worksheet of all plots
+    gateLayout: 'sheet',   // Gate step: the worksheet of all plots, always first; One plot is a click away
     dotScale: [0.5, 0.75, 1, 1.5, 2, 3].includes(prefs.dotScale) ? prefs.dotScale : 1,   // − / + on the Gate step: how big events are drawn
-    focus: !!prefs.focus,
+    wellsW: prefs.wellsW > 0 ? prefs.wellsW : null,   // Gate step: the wells panel's width, set by dragging its edge
+    wellsClosed: !!prefs.wellsClosed,
+    treeW: prefs.treeW > 0 ? prefs.treeW : null,   // and the populations panel's
+    treeClosed: !!prefs.treeClosed,
     bottomTab: prefs.bottomTab === 'table' ? 'table' : 'strip',   // Gate step's bottom panel
     tableMode: prefs.tableMode || 'parent',
     tableDelta: !!prefs.tableDelta,
@@ -15969,7 +17062,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     FM.bus.emit('ui', patch);
   };
   function savePrefs() {
-    FM.store.setJSON('prefs', { cmap: FM.ui.cmap, dotScale: FM.ui.dotScale, gateLayout: FM.ui.gateLayout, theme: FM.ui.theme, focus: FM.ui.focus, bottomTab: FM.ui.bottomTab, tableMode: FM.ui.tableMode, tableDelta: FM.ui.tableDelta, wellsShow2: FM.ui.wellsShow });
+    FM.store.setJSON('prefs', { cmap: FM.ui.cmap, dotScale: FM.ui.dotScale, theme: FM.ui.theme, wellsW: FM.ui.wellsW, wellsClosed: FM.ui.wellsClosed, treeW: FM.ui.treeW, treeClosed: FM.ui.treeClosed, bottomTab: FM.ui.bottomTab, tableMode: FM.ui.tableMode, tableDelta: FM.ui.tableDelta, wellsShow2: FM.ui.wellsShow });
   }
   FM.savePrefs = savePrefs;
 
@@ -16140,6 +17233,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       { label: 'Per-well gate statistics (CSV)', icon: 'download', fn: () => FM.io.exportWellsCSV(), disabled: !hasData },
       { label: 'All population statistics (CSV)', icon: 'download', fn: () => FM.io.exportPopStatsCSV(), disabled: !hasData || !ws.doc.gates.length },
       { label: 'Events — the value of every cell (CSV)…', icon: 'download', fn: () => FM.io.exportEventsDialog(), disabled: !hasData },
+      { label: 'Python script (FlowKit)…', icon: 'code', hint: 'reproducible', fn: () => FM.io.exportPython(), disabled: !hasData && !ws.doc.gates.length },
     ], { align: 'right' });
   }
 
@@ -16184,7 +17278,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
           row(['1', '…', '6'], 'Go to step'), row(['Ctrl', 'Z'], 'Undo'), row(['Ctrl', 'Shift', 'Z'], 'Redo'),
           row(['Ctrl', 'S'], 'Save to My analyses'), row(['?'], 'This sheet')),
         h('div', h('div.eyebrow', 'Gate step'),
-          row(['←', '→'], 'Previous / next well'), row(['Wheel'], 'Zoom the plot · drag empty space to pan'), row(['+', '−', '0'], 'Zoom in / out / show all'), row(['F'], 'Focus: enlarge the plot'), row(['V'], 'Pointer'), row(['P'], 'Polygon gate'), row(['R'], 'Rectangle gate'), row(['Q'], 'Quadrant (four gates)'),
+          row(['←', '→'], 'Previous / next well'), row(['Wheel'], 'Zoom the plot · drag empty space to pan'), row(['+', '−', '0'], 'Zoom in / out / show all'), row(['V'], 'Pointer'), row(['P'], 'Polygon gate'), row(['R'], 'Rectangle gate'), row(['A'], 'Parallelogram gate'), row(['Q'], 'Quadrant (four gates)'),
           row(['E'], 'Ellipse gate'), row(['H'], 'Range gate (histograms)'), row(['G'], 'Suggest a gate'), row(['Enter'], 'Close polygon'), row(['Backspace'], 'Remove last polygon point'),
           row(['Esc'], 'Cancel drawing / deselect'), row(['Delete'], 'Delete selected gate'),
           row(['Alt', 'click'], 'Remove a polygon vertex'), row(['Dbl-click'], 'Open the population inside a gate'))),
@@ -16451,6 +17545,8 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       body.appendChild(fields);
       body.appendChild(h('div.row.axis-actions',
         h('button.btn.sm.primary', { 'data-tip': 'Frame this axis on the events in ' + W.popName(popId), on: { click: () => { W.refitView(popId, [param]); draw(); } } }, 'Fit to population'),
+        FM.scaleEverywhere ? h('button.btn.sm.axis-every', { 'data-tip': 'Every plot of ' + param + ' gets the range shown here — and plots shown later start with it',
+          on: { click: () => { FM.scaleEverywhere(popId, param); FM.dom.toast(param + ' scale is now the same in every plot'); draw(); } } }, 'Use in every plot') : null,
         spec.type === 'logicle' ? h('button.btn.sm', { 'data-tip': 'W from the 5th percentile of negative values (Parks et al.)', on: { click: () => {
           setRange({ W: T.autoLogicleW(FM.autofit.pooled(W, popId, param), spec.T, spec.M) });
         } } }, 'Auto W') : null));
@@ -16526,7 +17622,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   /** model: { sample, popId, x, y|null } */
   PV.set = function (model) {
     const k = model ? (model.popId || 'root') + '|' + model.x + '|' + (model.y || '') : '';
-    if (k !== this._modelKey) { this.liveZoom = null; this._zoomTouched = false; this._modelKey = k; }
+    if (k !== this._modelKey) { this.liveZoom = null; this._zoomTouched = false; this._modelKey = k; if (this.scaleBox) this.endScaleBox(); }
     this.model = model;
     this.render();
   };
@@ -16621,7 +17717,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
         sample: m.sample, idx: ws.indices(m.sample, m.popId), x: m.x, y: m.y, xSpec, ySpec,
         xLabel: ws.paramLabel(m.x), yLabel: m.y ? ws.paramLabel(m.y) : '', cmap: FM.ui.cmap, dotScale: FM.ui.dotScale, noTitles: !this.opts.card,
         histColor: overlayWells.length ? col : null,
-        overlays: overlayWells.map((s, i) => ({ sample: s, idx: ws.indices(s, m.popId), color: col, dash: [[6, 3], [2, 2], [9, 3, 2, 3]][i % 3], key: s.key })),
+        overlays: (cols => overlayWells.map((s, i) => ({ sample: s, idx: ws.indices(s, m.popId), color: cols[i], width: 2, key: s.key })))(PV.overlayColors(overlayWells.length, col)),
       };
       P.render(this.dataCv, this.L, this.plotModel);
     }
@@ -16639,12 +17735,32 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     this.zoomEl.querySelector('.zoom-level').textContent = win ? lvl.toFixed(lvl < 10 ? 1 : 0) + '×' : '';
   };
 
-  PV.overlaySamples = function () {
-    const ws = FM.ws, s = this.model.sample;
-    const g = ws.groupOf(s.key);
-    const pool = g ? ws.samplesIn(g.id) : ws.samples;
-    return pool.filter(o => o.key !== s.key).slice(0, 7);
+  /** Distinct colours for overlaid wells, in the order they were picked (the plotted well is filled). */
+  PV.OVERLAY_COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#c2255c', '#f59f00', '#0c8599', '#7048e8', '#5c940d', '#862e9c', '#495057'];
+  PV.OVERLAY_MAX = PV.OVERLAY_COLORS.length;
+  /** Overlay colours for `n` wells, leaving out the ones close to `avoid` (the filled well's colour). */
+  PV.overlayColors = function (n, avoid) {
+    const hex = c => { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(c || ''); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)) : null; };
+    const a = hex(avoid);
+    const near = c => { const b = hex(c); return a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 110; };
+    const far = PV.OVERLAY_COLORS.filter(c => !near(c));
+    const pal = far.length >= Math.min(n, 6) ? far.concat(PV.OVERLAY_COLORS.filter(near)) : PV.OVERLAY_COLORS;
+    return Array.from({ length: n }, (_, i) => pal[i % pal.length]);
   };
+  PV.overlayColor = i => PV.OVERLAY_COLORS[i % PV.OVERLAY_COLORS.length];
+
+  /** The wells overlaid on `sample`'s histogram: the ones picked (FM.ui.overlayKeys), or by default
+   *  the other wells of its condition. The plotted well itself is never in the list. */
+  PV.overlayList = function (sample) {
+    const ws = FM.ws;
+    if (Array.isArray(FM.ui.overlayKeys)) {
+      return FM.ui.overlayKeys.map(k => ws.sample(k)).filter(o => o && o.key !== sample.key).slice(0, PV.OVERLAY_MAX);
+    }
+    const g = ws.groupOf(sample.key);
+    const pool = g ? ws.samplesIn(g.id) : ws.samples;
+    return pool.filter(o => o.key !== sample.key && !ws.wellInfo(o.key).excluded).slice(0, 7);
+  };
+  PV.overlaySamples = function () { return PV.overlayList(this.model.sample); };
 
   /** Legend for histogram overlays, top right of the plot. */
   PV.drawOverlayLegend = function (ctx) {
@@ -16654,13 +17770,14 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     const rows = [{ label: this.model.sample.well || this.model.sample.name, fill: true, color: pm.histColor }]
       .concat(pm.overlays.map(o => ({ label: o.sample.well || o.sample.name, dash: o.dash, color: o.color })));
     ctx.save();
-    ctx.font = '11px ' + th.mono;
-    const w = 88, h = rows.length * 16 + 8, x = L.x1 - w - 8, y = L.y0 + 8;
+    ctx.font = '600 11px ' + th.mono;
+    const tw = Math.max.apply(null, rows.map(r => ctx.measureText(r.label + (r.fill ? ' ●' : '')).width));
+    const w = Math.ceil(tw) + 46, h = rows.length * 17 + 8, x = L.x1 - w - 8, y = L.y0 + 38;   // below the zoom buttons
     ctx.globalAlpha = 0.92; ctx.fillStyle = th.tagBg; P.roundRect(ctx, x, y, w, h, 4); ctx.fill(); ctx.globalAlpha = 1;
     ctx.strokeStyle = th.frame; ctx.lineWidth = 0.6; P.roundRect(ctx, x, y, w, h, 4); ctx.stroke();
     rows.forEach((r, i) => {
-      const yy = y + 12 + i * 16;
-      ctx.strokeStyle = r.color; ctx.lineWidth = r.fill ? 3 : 1.6; ctx.setLineDash(r.dash || []);
+      const yy = y + 12 + i * 17;
+      ctx.strokeStyle = r.color; ctx.lineWidth = r.fill ? 4 : 2.5; ctx.setLineDash(r.dash || []);
       ctx.beginPath(); ctx.moveTo(x + 8, yy); ctx.lineTo(x + 30, yy); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = th.text; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -16756,7 +17873,9 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     if (selItem && FM.ui.tool === 'select') {
       const o = selItem.outline;
       let handles = [];
-      if (o.type === 'polygon') handles = o.verts;
+      if (o.type === 'polygon') handles = selItem.gate.shape === 'parallelogram' && o.verts.length === 4
+        ? o.verts.concat(o.verts.map((p, i) => { const q = o.verts[(i + 1) % 4]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; }))
+        : o.verts;
       else if (o.type === 'quad') handles = [o.center];
       else if (o.type === 'rect') handles = o.pts;
       else if (o.type === 'range') { const yb = L.y0 + 18; handles = [[o.x0, (yb + L.y1) / 2], [o.x1, (yb + L.y1) / 2]]; }
@@ -16768,6 +17887,122 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     this.drawDraft(ctx);
     this.drawSuggestion(ctx, xSpec, ySpec);
     this.drawOverlayLegend(ctx);
+    this.drawScaleBox(ctx);
+  };
+
+  // ------------------------------------------------------------ scale box
+  /*
+   * Draw the scale: drag a box on the plot, adjust it like a gate (its edges and corners resize
+   * it, inside moves it), and the owner sets the axes to it (FM.autofit.scaleToBox). The box is
+   * kept in plot units { x0, x1, y0, y1 }; a histogram's spans the full height.
+   * onChange(rect | null) hears where the box is on screen (null: none drawn yet), on every redraw.
+   */
+  PV.startScaleBox = function (onChange) {
+    this.cancelDraft();
+    this.scaleBox = { box: null, onChange };
+    this.overCv.style.cursor = 'crosshair';
+    this.drawOverlay();
+  };
+  PV.endScaleBox = function () {
+    const sb = this.scaleBox;
+    this.scaleBox = null;
+    if (this.drag && this.drag.kind === 'scalebox') this.drag = null;
+    this.overCv.style.cursor = 'default';
+    this.drawOverlay();
+    return sb ? sb.box : null;
+  };
+  /** The box on screen: { l, r, t, b } in canvas pixels. */
+  PV.scaleBoxRect = function () {
+    const sb = this.scaleBox, L = this.L;
+    if (!sb || !sb.box || !L) return null;
+    const a = P.toPx(L, sb.box.x0, sb.box.y0), c = P.toPx(L, sb.box.x1, sb.box.y1);
+    return { l: Math.min(a[0], c[0]), r: Math.max(a[0], c[0]), t: Math.min(a[1], c[1]), b: Math.max(a[1], c[1]) };
+  };
+  const SB_NEAR = 7;
+  /** What a press at (px, py) would do to the box: resize by some edges, move it, or null (a new box). */
+  PV._sbHit = function (px, py) {
+    const r = this.scaleBoxRect();
+    if (!r) return null;
+    const hist = !this.model.y;
+    if (px < r.l - SB_NEAR || px > r.r + SB_NEAR || py < r.t - SB_NEAR || py > r.b + SB_NEAR) return null;
+    const ed = { l: Math.abs(px - r.l) < SB_NEAR, r: Math.abs(px - r.r) < SB_NEAR, t: !hist && Math.abs(py - r.t) < SB_NEAR, b: !hist && Math.abs(py - r.b) < SB_NEAR };
+    if (ed.l && ed.r) ed[Math.abs(px - r.l) < Math.abs(px - r.r) ? 'r' : 'l'] = false;
+    if (ed.t && ed.b) ed[Math.abs(py - r.t) < Math.abs(py - r.b) ? 'b' : 't'] = false;
+    if (ed.l || ed.r || ed.t || ed.b) return { kind: 'edge', ed };
+    return px > r.l && px < r.r && py > r.t && py < r.b ? { kind: 'move' } : null;
+  };
+  PV._sbCursor = function (hit) {
+    if (!hit) return 'crosshair';
+    if (hit.kind === 'move') return 'move';
+    const e = hit.ed;
+    if ((e.l && e.t) || (e.r && e.b)) return 'nwse-resize';
+    if ((e.r && e.t) || (e.l && e.b)) return 'nesw-resize';
+    return e.l || e.r ? 'ew-resize' : 'ns-resize';
+  };
+  PV._sbDown = function (e, px, py) {
+    const sb = this.scaleBox, hist = !this.model.y, w = this.L.win || P.FULL;
+    const [tx, ty] = this.toDisplay(px, py);
+    let mode = this._sbHit(px, py);
+    if (!mode) {
+      if (!this.inPlot(px, py)) return;
+      sb.box = { x0: tx, x1: tx, y0: hist ? w.y0 : ty, y1: hist ? w.y1 : ty };
+      mode = { kind: 'new', a: [tx, ty] };
+    }
+    this.drag = { kind: 'scalebox', mode, start: [tx, ty], orig: Object.assign({}, sb.box) };
+    this.capture(e);
+    this.drawOverlay();
+  };
+  PV._sbMove = function (tx, ty) {
+    const d = this.drag, o = d.orig, hist = !this.model.y;
+    const cl = v => Math.max(-0.5, Math.min(1.5, v));
+    tx = cl(tx); ty = cl(ty);
+    const dx = tx - d.start[0], dy = hist ? 0 : ty - d.start[1];
+    let b;
+    if (d.mode.kind === 'new') {
+      const a = d.mode.a;
+      b = { x0: Math.min(a[0], tx), x1: Math.max(a[0], tx), y0: hist ? o.y0 : Math.min(a[1], ty), y1: hist ? o.y1 : Math.max(a[1], ty) };
+    } else if (d.mode.kind === 'move') {
+      b = { x0: o.x0 + dx, x1: o.x1 + dx, y0: o.y0 + dy, y1: o.y1 + dy };
+    } else {
+      const ed = d.mode.ed;
+      b = Object.assign({}, o);
+      if (ed.l) b.x0 = o.x0 + dx;
+      if (ed.r) b.x1 = o.x1 + dx;
+      if (ed.b) b.y0 = o.y0 + dy;
+      if (ed.t) b.y1 = o.y1 + dy;
+      b = { x0: Math.min(b.x0, b.x1), x1: Math.max(b.x0, b.x1), y0: Math.min(b.y0, b.y1), y1: Math.max(b.y0, b.y1) };
+    }
+    this.scaleBox.box = b;
+    this.drawOverlay();
+  };
+  PV._sbUp = function () {
+    this.drag = null;
+    const r = this.scaleBoxRect();
+    // a click, not a drag: no box
+    if (r && (r.r - r.l < 6 || (this.model.y && r.b - r.t < 6))) this.scaleBox.box = null;
+    this.drawOverlay();
+  };
+  PV.drawScaleBox = function (ctx) {
+    const sb = this.scaleBox;
+    if (!sb) return;
+    const r = this.scaleBoxRect(), L = this.L;
+    if (r) {
+      const th = P.theme();
+      ctx.save();
+      // what the plot will show stays bright; the rest is dimmed
+      ctx.beginPath();
+      ctx.rect(L.x0, L.y0, L.x1 - L.x0, L.y1 - L.y0);
+      ctx.rect(r.l, r.t, r.r - r.l, r.b - r.t);
+      ctx.fillStyle = document.documentElement.dataset.theme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(30,30,60,0.16)';
+      ctx.fill('evenodd');
+      ctx.strokeStyle = th.gateSel; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.strokeRect(r.l, r.t, r.r - r.l, r.b - r.t);
+      ctx.setLineDash([]);
+      const mx = (r.l + r.r) / 2, my = (r.t + r.b) / 2;
+      P.drawHandles(ctx, this.model.y ? [[r.l, r.t], [r.r, r.t], [r.r, r.b], [r.l, r.b], [mx, r.t], [r.r, my], [mx, r.b], [r.l, my]] : [[r.l, my], [r.r, my]], -1);
+      ctx.restore();
+    }
+    if (sb.onChange) sb.onChange(r);
   };
 
   /**
@@ -16830,6 +18065,12 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     P.drawGates(ctx, L, items, { outlines: false });
   };
 
+  /** A parallelogram draft's corners: A, B (the first side), the pointer, and A + (pointer − B). */
+  function paraCorners(d) {
+    const [a, b] = d.pts, c = d.cursor || b;
+    return [a, b, c, [a[0] + c[0] - b[0], a[1] + c[1] - b[1]]];
+  }
+
   PV.drawDraft = function (ctx) {
     const d = this.draft, L = this.L;
     if (!d) return;
@@ -16849,6 +18090,15 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
         ctx.beginPath(); ctx.arc(q[0], q[1], i === 0 ? 5 : 3, 0, Math.PI * 2);
         if (i === 0 && d.pts.length >= 3 && d.nearFirst) { ctx.fill(); } else { ctx.fillStyle = th.tagBg; ctx.fill(); ctx.stroke(); ctx.fillStyle = th.gateSel; }
       });
+    } else if (d.type === 'para') {
+      // one side first (a line to the pointer), then the parallelogram that side makes with it
+      const pts = (d.pts.length < 2 ? [d.pts[0], d.cursor || d.pts[0]] : paraCorners(d)).map(p => P.toPx(L, p[0], p[1]));
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      if (pts.length > 2) { ctx.closePath(); ctx.globalAlpha = 0.08; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      pts.slice(0, d.pts.length < 2 ? 1 : 3).forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2); ctx.fillStyle = th.tagBg; ctx.fill(); ctx.stroke(); });
     } else if (d.type === 'rect' && d.b) {
       const a = P.toPx(L, d.a[0], d.a[1]), b = P.toPx(L, d.b[0], d.b[1]);
       ctx.globalAlpha = 0.08; ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
@@ -16970,6 +18220,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     const tool = FM.ui.tool;
     const [tx, ty] = this.toDisplay(px, py);
     this.overCv.focus({ preventScroll: true });
+    if (this.scaleBox) { this._sbDown(e, px, py); return; }
 
     if (tool === 'polygon' && this.model.y) {
       if (!this.inPlot(px, py)) return;
@@ -16991,6 +18242,20 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       const ids = FM.ws.addQuadrant({ parent: this.model.popId || null, x: this.model.x, y: this.model.y, xScale: xSpec, yScale: ySpec, cx, cy, scope: FM.newGateScope ? FM.newGateScope() : null });
       FM.setUI({ gateId: ids[1], tool: 'select' });
       FM.brand.sweep(this.host, { x: this.L.x0, y: this.L.y0, w: this.L.x1 - this.L.x0, h: this.L.y1 - this.L.y0 });
+      return;
+    }
+    if (tool === 'para' && this.model.y) {
+      // drag (or click, click) one side, then click where the opposite side should be
+      const p = [Math.max(0, Math.min(1, tx)), Math.max(0, Math.min(1, ty))];
+      const d = this.draft && this.draft.type === 'para' ? this.draft : null;
+      if (!d) {
+        if (!this.inPlot(px, py)) return;
+        this.draft = { type: 'para', pts: [p], cursor: p };
+        this.drag = { kind: 'draft' };
+        this.capture(e);
+      } else if (d.pts.length === 1) d.pts.push(p);
+      else { d.cursor = p; this.finishDraft(); return; }
+      this.drawOverlay();
       return;
     }
     if ((tool === 'rect' || tool === 'ellipse') && this.model.y) {
@@ -17020,7 +18285,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     const shared = FM.ws.gate(hit.gateId);
     // a well with its own version of this gate drags from where *it* sits, not the shared shape
     const g = this.resolved(shared);
-    if (e.altKey && hit.kind === 'vertex' && g.type === 'polygon') {
+    if (e.altKey && hit.kind === 'vertex' && g.type === 'polygon' && g.shape !== 'parallelogram') {
       if (g.verts.length > 3) this.applyGeometry(g.id, { verts: g.verts.filter((_, i) => i !== hit.vertex) }, { label: 'Remove vertex' });
       else FM.dom.toast('A polygon needs at least 3 points');
       return;
@@ -17052,11 +18317,23 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     const [tx, ty] = this.toDisplay(px, py);
     const tool = FM.ui.tool;
 
+    if (this.drag && this.drag.kind === 'scalebox') { this._sbMove(tx, ty); return; }
+    if (this.scaleBox && !this.drag) {
+      this.overCv.style.cursor = this._sbCursor(this._sbHit(px, py));
+      if (this.opts.onHover) this.opts.onHover(this.inPlot(px, py) ? this.dataOf(tx, ty) : null);
+      return;
+    }
     if (this.draft && this.draft.type === 'polygon') {
       this.draft.cursor = [tx, ty];
       const f = this.draft.pts[0] && P.toPx(this.L, this.draft.pts[0][0], this.draft.pts[0][1]);
       this.draft.nearFirst = f && this.draft.pts.length >= 3 && Math.hypot(px - f[0], py - f[1]) < 9;
       this.drawOverlay();
+      return;
+    }
+    if (this.draft && this.draft.type === 'para') {
+      this.draft.cursor = [Math.max(0, Math.min(1, tx)), Math.max(0, Math.min(1, ty))];
+      this.drawOverlay();
+      if (this.opts.onHover) this.opts.onHover(this.inPlot(px, py) ? this.dataOf(tx, ty) : null);
       return;
     }
     if (this.drag && this.drag.kind === 'draft') {
@@ -17139,6 +18416,31 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       // the centre handle follows the pointer; dragging a quadrant's body shifts the crosshair
       if (d.kind === 'vertex') g.quad = { cx: xs.inv(tx), cy: ys.inv(ty) };
       else g.quad = { cx: xs.inv(xs.fwd(d.orig.quad.cx) + dtx), cy: ys.inv(ys.fwd(d.orig.quad.cy) + dty) };
+    } else if (d.kind === 'vertex' && g.type === 'polygon' && g.shape === 'parallelogram' && g.verts.length === 4) {
+      // in the gate's own display space, where it is a parallelogram: a corner resizes it with
+      // the opposite corner fixed and the angles kept; a side's middle slides that side (tilt, width)
+      const gx = T.makeScale(g.xScale), gy = T.makeScale(g.yScale);
+      const toG = (x, y) => [gx.fwd(xs.inv(x)), gy.fwd(ys.inv(y))];
+      const G = d.orig.verts.map(v => [gx.fwd(v[0]), gy.fwd(v[1])]);
+      const q = toG(tx, ty), i = d.vertex;
+      if (i < 4) {
+        const o = G[(i + 2) % 4], n1 = (i + 1) % 4, n3 = (i + 3) % 4;
+        const u = [G[n1][0] - o[0], G[n1][1] - o[1]], v = [G[n3][0] - o[0], G[n3][1] - o[1]];
+        const det = u[0] * v[1] - u[1] * v[0];
+        if (Math.abs(det) > 1e-12) {
+          const r = [q[0] - o[0], q[1] - o[1]];
+          const a = (r[0] * v[1] - r[1] * v[0]) / det, b = (u[0] * r[1] - u[1] * r[0]) / det;
+          G[n1] = [o[0] + a * u[0], o[1] + a * u[1]];
+          G[n3] = [o[0] + b * v[0], o[1] + b * v[1]];
+          G[i] = [o[0] + a * u[0] + b * v[0], o[1] + a * u[1] + b * v[1]];
+        }
+      } else {
+        const k = i - 4, k2 = (k + 1) % 4, s = toG(d.start[0], d.start[1]);
+        const dx = q[0] - s[0], dy = q[1] - s[1];
+        G[k] = [G[k][0] + dx, G[k][1] + dy];
+        G[k2] = [G[k2][0] + dx, G[k2][1] + dy];
+      }
+      g.verts = G.map(p => [gx.inv(p[0]), gy.inv(p[1])]);
     } else if (d.kind === 'vertex') {
       const [sx, sy] = [snapT(tx), snapT(ty)];
       const nx = xs.inv(sx), ny = ys ? ys.inv(sy) : null;
@@ -17227,6 +18529,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   };
 
   PV.onUp = function (e) {
+    if (this.drag && this.drag.kind === 'scalebox') { this._sbUp(); return; }
     if (this.drag && this.drag.kind === 'pan') {
       const d = this.drag;
       this.drag = null;
@@ -17238,6 +18541,13 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     if (this.drag && this.drag.kind === 'draft') {
       this.drag = null;
       const d = this.draft;
+      if (d.type === 'para') {
+        // a drag drew the first side; a click leaves it to the next click
+        const a = P.toPx(this.L, d.pts[0][0], d.pts[0][1]), b = P.toPx(this.L, d.cursor[0], d.cursor[1]);
+        if (d.pts.length === 1 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 6) d.pts.push(d.cursor.slice());
+        this.drawOverlay();
+        return;
+      }
       if ((d.type === 'rect' || d.type === 'ellipse') && d.b && Math.abs(d.b[0] - d.a[0]) > 0.01 && Math.abs(d.b[1] - d.a[1]) > 0.01) this.finishDraft();
       else if (d.type === 'range' && d.b != null && Math.abs(d.b - d.a) > 0.005) this.finishDraft();
       else { this.draft = null; this.drawOverlay(); }
@@ -17268,12 +18578,13 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
 
   PV.onDbl = function (e) {
     const [px, py] = this.eventPos(e);
+    if (this.scaleBox) return;
     if (FM.ui.tool === 'polygon' && this.draft) { this.finishDraft(); return; }
     const hit = this.hitTest(px, py);
     if (!hit) return;
     const g = this.resolved(FM.ws.gate(hit.gateId));
     // double-click an edge of the selected polygon: insert a vertex there
-    if (g.type === 'polygon' && hit.gateId === FM.ui.gateId) {
+    if (g.type === 'polygon' && g.shape !== 'parallelogram' && hit.gateId === FM.ui.gateId) {
       const it = (this.items || []).find(i => i.id === g.id);
       const o = it && it.outline;
       if (o && !o.curved) {
@@ -17323,6 +18634,13 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     if (d.type === 'polygon') {
       if (d.pts.length < 3) { FM.dom.toast('A polygon needs at least 3 points'); return false; }
       gate = { type: 'polygon', verts: d.pts.map(([tx, ty]) => this.dataOf(snapT(tx), snapT(ty))) };
+    } else if (d.type === 'para') {
+      const c = paraCorners(d), L = this.L;
+      const px = c.map(p => P.toPx(L, p[0], p[1]));
+      const area = Math.abs((px[1][0] - px[0][0]) * (px[2][1] - px[1][1]) - (px[1][1] - px[0][1]) * (px[2][0] - px[1][0]));
+      if (d.pts.length < 2 || area < 60) { FM.dom.toast('Drag one side, then move out to give the parallelogram its width'); return false; }
+      // no edge snapping: it would bend the sides
+      gate = { type: 'polygon', shape: 'parallelogram', verts: c.map(([tx, ty]) => this.dataOf(tx, ty)) };
     } else if (d.type === 'rect') {
       const a = [snapT(d.a[0]), snapT(d.a[1])], b = [snapT(d.b[0]), snapT(d.b[1])];
       const p = this.dataOf(a[0], a[1]), q = this.dataOf(b[0], b[1]);
@@ -17367,6 +18685,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   PV.destroy = function () { if (this._ro) this._ro.disconnect(); this.wrap.remove(); };
 
   FM.PlotView = PlotView;
+  FM.overlays = { list: PV.overlayList, colors: PV.overlayColors, MAX: PV.OVERLAY_MAX };
 })(FM);
 
 /* --- ui/io.js --- */
@@ -17700,7 +19019,26 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     ]);
   }
 
-  FM.io = { saveWorkspace, saveTemplate, openDocument, openDocumentFile, applyDocument, exportWellsCSV, exportPopStatsCSV, eventsCSV, exportEventsDialog, toCSV, downloadCSV, gatesInOrder, safeName,
+  /** The analysis as a Python script that repeats it with FlowKit; explains what it is and how to run it. */
+  function exportPython() {
+    const { h, modal, download } = FM.dom;
+    let r;
+    try { r = FM.pyexport.exportPython(W()); } catch (e) { toast('Could not write the Python script: ' + e.message, { level: 'crit' }); return; }
+    download(r.filename, new Blob([r.code], { type: 'text/x-python' }));
+    modal({
+      title: 'Python script saved',
+      subtitle: r.filename + ' repeats this analysis with FlowKit, the open-source Python library for flow cytometry (ISAC Gating-ML 2.0).',
+      body: h('div',
+        h('ol.offline-steps',
+          h('li', 'Install the libraries once: ', h('code', 'pip install flowkit pandas')),
+          h('li', 'Open the script and set ', h('code', 'FCS_FOLDER'), ' at the top to the folder with your FCS files.'),
+          h('li', 'Run it: ', h('code', 'python ' + r.filename), '. It writes the population counts and your Measure tables as CSV files.')),
+        r.warnings.length ? h('div', h('p.muted.small', { style: { marginTop: '12px' } }, 'Worth knowing:'), h('ul.imp-notes', r.warnings.map(x => h('li', x)))) : null),
+      buttons: [{ label: 'Done', primary: true }],
+    });
+  }
+
+  FM.io = { exportPython, saveWorkspace, saveTemplate, openDocument, openDocumentFile, applyDocument, exportWellsCSV, exportPopStatsCSV, eventsCSV, exportEventsDialog, toCSV, downloadCSV, gatesInOrder, safeName,
     copyRich, copyText, copyImage, sendToPlotMate };
 })(FM);
 
@@ -17894,7 +19232,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       h('div.dz-or', h('span', 'or')),
       h('div.row.dz-demos',
         h('button.btn.ghost', { 'data-tip': 'An 18-well plate of synthetic data with three dyes, and the controls to unmix them — the guide walks through it', on: { click: () => { FM.loadDemo({ controls: true }); render(); } } }, icon('flask'), 'Explore with a demo plate')));
-    const out = [zone, FM.library.recentPanel()];
+    const out = [zone, FM.library.recentPanel(), offlineCard()];
     FM.dom.frame(() => { if (stopCell) stopCell(); stopCell = FM.brand.flowCell(cell); });
     // an analysis kept in My analyses is listed there, with its data
     if (restore && !restore.lib) {
@@ -17909,6 +19247,52 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
         h('button.btn.ghost.icon', { 'data-tip': 'Dismiss', on: { click: e => { FM.store.remove('autosave'); e.currentTarget.closest('.restore').remove(); } } }, icon('x'))));
     }
     return out;
+  }
+
+  // --------------------------------------------------------- run locally
+  /** "Download and run locally": the whole app is this one HTML file, so saving it is installing it. */
+  function offlineCard() {
+    const local = location.protocol === 'file:';
+    return h('div.restore.offline-card',
+      h('div.restore-icon', icon('download')),
+      h('div.grow',
+        h('div', h('strong', local ? 'Running locally' : 'Download and run locally')),
+        h('div.muted', local
+          ? 'This copy runs from a file on your computer, with no internet connection. Save another copy to put it on another computer or share it.'
+          : 'Save FlowMate as one file, then open it from your computer. It works with no internet connection and needs no installation.')),
+      h('button.btn', { 'data-tip': 'Save FlowMate.html: the whole program in one file', on: { click: downloadApp } }, icon('download'), local ? 'Save a copy' : 'Download FlowMate'));
+  }
+
+  /** The program's own file: fetched as served on a website; otherwise the copy the page kept as it loaded. */
+  async function appSource() {
+    if (location.protocol !== 'file:') {
+      try {
+        const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
+        if (r.ok) return await r.text();
+      } catch (_) { /* fall back to the kept copy */ }
+    }
+    return FM.pageSource || null;
+  }
+
+  async function downloadApp() {
+    const text = await appSource();
+    if (!text) { toast('Could not read FlowMate’s own file to save it', { level: 'crit' }); return; }
+    // a development page loads its code from other files; the built app holds everything inline
+    if (/<script[^>]+src=["'][^"']*src\/(core|ui)\//.test(text)) {
+      toast('This is a development page; run python build.py and use dist/FlowMate.html instead', { level: 'warn' });
+      return;
+    }
+    FM.dom.download('FlowMate.html', new Blob([text], { type: 'text/html' }));
+    FM.dom.modal({
+      title: 'FlowMate is downloading',
+      subtitle: 'One file, FlowMate.html, holds the whole program.',
+      body: h('ol.offline-steps',
+        h('li', 'Find ', h('strong', 'FlowMate.html'), ' in your Downloads folder. Move it anywhere you like, for example your Desktop.'),
+        h('li', 'Double-click it. It opens in your web browser (Chrome, Edge, Firefox or Safari) and works exactly like this page.'),
+        h('li', 'No internet is needed after that. Your FCS files are read on your computer and never uploaded.'),
+        h('li', 'Analyses in My analyses stay where you saved them: the browser keeps each copy’s list apart.')),
+      buttons: [{ label: 'Done', primary: true }],
+    });
   }
 
   // ----------------------------------------------------------------- files
@@ -19604,6 +20988,12 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
         popSelect(it, list, i, ctx),
         h('span.mono.muted.small', fmtCount(n)),
         h('span.grow'),
+        h('button.btn.sm.sheet-fit', { 'data-tip': 'Fit both axes tightly to every event: the smallest at the lower-left corner, the largest 1% inside the edge',
+          on: { click: () => ctx.fit(rec.pv, rec.host) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+            FM.dom.s('path', { d: 'M4 10V20H14M4 20L13 11M20 4v6M20 4h-6' })), '99%'),
+        h('button.btn.sm.sheet-draw' + (ctx.drawing(rec.pv) ? '.on' : ''), { 'data-tip': 'Draw the scale: drag a box around what this plot should show, adjust it, then OK',
+          on: { click: () => ctx.draw(rec.pv, rec.host) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+            FM.dom.s('path', { d: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' })), 'Draw'),
         h('button.btn.ghost.sm.icon', { 'data-tip': 'Open this plot on its own', 'aria-label': 'Open', on: { click: () => ctx.single(it) } }, icon('expand')),
         h('button.btn.ghost.sm.icon', { 'data-tip': 'Take this plot off the worksheet', 'aria-label': 'Remove plot', on: { click: () => remove(ws, list, i) } }, icon('x'))),
       // each axis: its parameter, and its scale (Lin, Log, Logicle… and the range) — the same button as on the single plot
@@ -19676,8 +21066,13 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   function destroy() { hosts.forEach(v => v.pv.destroy()); hosts = new Map(); }
   /** The card plot views (for the UI test). */
   function views() { return hosts; }
+  /** The plot view of a card element. */
+  function viewOf(card) {
+    const rec = card && hosts.get(card.dataset.id);
+    return rec ? rec.pv : null;
+  }
 
-  FM.gateSheet = { render, destroy, items, views };
+  FM.gateSheet = { render, destroy, items, views, viewOf };
 })(FM);
 
 /* --- ui/view_gate.js --- */
@@ -19758,6 +21153,8 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     els.axisX = h('div.axis-float.x');
     els.axisY = h('div.axis-float.y');
     els.axisSwap = h('div.axis-float.swap');
+    els.axisCorner = h('div.axis-float.corner');
+    els.scaleBar = h('div.scale-bar');
     els.status = h('div.pv-status');
     els.wells = h('div.wells-body');
     els.wellsHead = h('div.panel-head');
@@ -19768,17 +21165,22 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     els.sheet = h('div.sheet');
     els.plotHost.appendChild(els.status);
     const plotPanel = els.plotPanel = h('section.plot-panel', els.toolbar, els.crumbs, els.guide, els.plotHost, els.sheet);
-    const treePanel = h('aside.panel.tree-panel',
+    const treePanel = h('aside.panel.tree-panel', panelSplitter('tree'),
       h('div.panel-head', h('h3', 'Populations'), h('span.grow'),
         h('button.btn.ghost.sm', { 'data-tip': 'And / Or / Not of populations — a Boolean gate', on: { click: () => FM.combineDialog(FM.ui.gateId ? [FM.ui.gateId] : []) } }, icon('layers'), 'Combine')),
       h('div.scroll', els.tree),
       h('div.tree-foot.muted.small', 'Click a gate to edit it · double-click to open the population inside it'));
-    const wellsPanel = h('aside.panel.wells-panel', els.wellsHead, h('div.scroll', els.wells));
+    const wellsPanel = h('aside.panel.wells-panel', panelSplitter('wells'), els.wellsHead, h('div.scroll', els.wells));
     els.stripScroll = h('div.strip-scroll', els.strip);
     const strip = els.stripEl = h('footer.strip' + (stripOpen ? '' : '.closed') + (FM.ui.bottomTab === 'table' ? '.tabled' : ''),
       els.stripHead, els.stripScroll, els.table);
 
-    root.appendChild(h('div.gate-wrap' + (FM.ui.focus ? '.focus' : ''), treePanel, plotPanel, wellsPanel, strip));
+    const wrap = h('div.gate-wrap' + (FM.ui.wellsClosed ? '.wells-closed' : '') + (FM.ui.treeClosed ? '.tree-closed' : ''), treePanel, plotPanel, wellsPanel, strip,
+      h('button.panel-open.wells-open', { 'data-tip': 'Show the wells panel', 'aria-label': 'Show the wells panel', on: { click: () => setPanelClosed('wells', false) } }, icon('left')),
+      h('button.panel-open.tree-open', { 'data-tip': 'Show the populations', 'aria-label': 'Show the populations', on: { click: () => setPanelClosed('tree', false) } }, icon('right')));
+    if (FM.ui.wellsW) wrap.style.setProperty('--wells-w', FM.ui.wellsW + 'px');
+    if (FM.ui.treeW) wrap.style.setProperty('--tree-w', FM.ui.treeW + 'px');
+    root.appendChild(wrap);
 
     pv = new FM.PlotView(els.plotHost, {
       onDrill: id => drill(id),
@@ -19788,7 +21190,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       suggestName: suggestName,
       onLayout: L => placeAxes(L),
     });
-    els.plotHost.append(els.axisX, els.axisY, els.axisSwap);
+    els.plotHost.append(els.axisX, els.axisY, els.axisSwap, els.axisCorner, els.scaleBar);
     thumbs = new Map();
     renderAll();
   }
@@ -19798,6 +21200,8 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     thumbQueue = [];
     if (pv) pv.destroy();
     FM.gateSheet.destroy();
+    scaling = null;
+    if (offer) { clearTimeout(offer.timer); offer = null; }
     pv = null; root = null; thumbs = new Map();
   }
 
@@ -19842,7 +21246,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
 
   // ---------------------------------------------------------- worksheet
   const sheetMode = () => FM.ui.gateLayout === 'sheet';
-  function setLayout(v) { FM.ui.gateLayout = v; FM.savePrefs(); renderAll(); }
+  function setLayout(v) { if (scaling) endScaleBox(); FM.ui.gateLayout = v; renderAll(); }
   const sheetCtx = {
     axesOf: pid => { const v = W().view(pid); return v && v.x ? { x: v.x, y: v.y || null } : defaultAxes(pid); },
     // double-click a gate on a card: show the population inside it, on its own card
@@ -19860,7 +21264,11 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     created: (id, view) => { measuredSweep(); renamePopover(id, true, view); },
     gateMenu: (id, at) => gateMenu(id, at),
     suggestName: (g, model) => suggestName(g, model),
-    single: it => { W().setView(it.pop || null, { x: it.x, y: it.y || null }); FM.ui.gateLayout = 'single'; FM.savePrefs(); drill(it.pop || null); },
+    single: it => { W().setView(it.pop || null, { x: it.x, y: it.y || null }); if (scaling) endScaleBox(); FM.ui.gateLayout = 'single'; drill(it.pop || null); },
+    // Fit 99% and Draw on a card, as on the single plot
+    fit: (v, host) => { if (scaling) endScaleBox(); if (!fitPlot(W(), v.model, v)) toast('No events to fit in ' + W().popName(v.model.popId)); else offerEverywhere(v, host); },
+    draw: (v, host) => toggleScaleBox(v, host),
+    drawing: v => !!scaling && scaling.pv === v,
   };
   function renderSheet(m) {
     if (!els.plotPanel) return;
@@ -20105,7 +21513,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       on: { click: () => setTool(id) },
     }, icon(ic), h('span.tool-l', label));
     const tools = h('div.seg.tools', tb('select', 'pointer', 'Select', 'V', true), tb('polygon', 'polygon', 'Polygon', 'P', is2d),
-      tb('rect', 'rect', 'Rectangle', 'R', is2d), tb('ellipse', 'ellipse', 'Ellipse', 'E', is2d), tb('quad', 'quad', 'Quadrant', 'Q', is2d), tb('range', 'range', 'Range', 'H', !is2d));
+      tb('rect', 'rect', 'Rectangle', 'R', is2d), tb('para', 'para', 'Parallelogram', 'A', is2d), tb('ellipse', 'ellipse', 'Ellipse', 'E', is2d), tb('quad', 'quad', 'Quadrant', 'Q', is2d), tb('range', 'range', 'Range', 'H', !is2d));
 
     const params = ws.paramNames();
     const axisSel = (which) => {
@@ -20144,7 +21552,13 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       h('button.btn.ghost.sm.unmix-beta', { 'data-tip': 'Need to unmix your data? Compensation or spectral unmixing from your single-stain controls, or a matrix file', on: { click: () => FM.go('unmix') } },
         icon('spectrum'), h('span.ub-long', 'Need to unmix your data? Try the unmixing tool'), h('span.ub-short', 'Unmix'), h('span.beta', 'beta')),
     ]);
-    clear(els.axisX); clear(els.axisY); clear(els.axisSwap);
+    clear(els.axisX); clear(els.axisY); clear(els.axisSwap); clear(els.axisCorner);
+    els.axisCorner.appendChild(h('button.btn.sm.corner-fit', { 'data-tip': 'Fit both axes tightly to every event in ' + ws.popName(m.popId) + ': the smallest at this corner, the largest 1% inside the edge',
+      on: { click: () => fitToCorner(m) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        FM.dom.s('path', { d: 'M4 10V20H14M4 20L13 11M20 4v6M20 4h-6' })), 'Fit 99%'));
+    els.axisCorner.appendChild(h('button.btn.sm.corner-draw' + (scaling && scaling.pv === pv ? '.on' : ''), { 'data-tip': 'Draw the scale: drag a box around what the plot should show, adjust it, then OK',
+      on: { click: () => toggleScaleBox(pv, els.plotHost) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+        FM.dom.s('path', { d: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' })), 'Draw'));
     FM.dom.append(els.axisX, [axisSel('x')]);
     FM.dom.append(els.axisY, [axisSel('y')]);
     els.axisSwap.appendChild(swap);
@@ -20204,6 +21618,172 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     }
   }
 
+  /** Frame both axes on every event of the plotted population: smallest value at the lower-left
+   *  corner, largest 1% inside the far edge (FM.autofit.fitCorner). */
+  function fitToCorner(m) {
+    const ws = W();
+    if (scaling) endScaleBox();
+    if (!fitPlot(ws, m, pv)) { toast('No events to fit in ' + ws.popName(m.popId)); return; }
+    if (suggestion) runSuggest();
+    offerEverywhere(pv, els.plotHost);
+  }
+
+  // ------------------------------------------------------------ draw the scale
+  // the plot being drawn on: the main one or a worksheet card ({ pv, host, bar })
+  let scaling = null;
+
+  /** Draw on plot view `v` (in element `host`): it takes a box drawn on it (PlotView.startScaleBox),
+   *  and OK sets both its axes to the box. A second click on Draw stops. */
+  function toggleScaleBox(v, host) {
+    v = v || pv; host = host || els.plotHost;
+    if (!v) return;
+    const again = scaling && scaling.pv === v;
+    if (scaling) endScaleBox();
+    if (again) return;
+    if (suggestion) dismissSuggestion();
+    if (FM.ui.tool !== 'select') setTool('select');
+    dropOffer();
+    const bar = barIn(host);
+    scaling = { pv: v, host, bar };
+    v.startScaleBox(r => placeScaleBar(r));
+    markDrawing();
+  }
+  /** The floating bar of a plot's host element: Draw's OK, then the "every plot" offer. */
+  function barIn(host) {
+    let bar = host === els.plotHost ? els.scaleBar : host.querySelector(':scope > .scale-bar');
+    if (!bar) { bar = h('div.scale-bar'); host.appendChild(bar); }
+    return bar;
+  }
+
+  // ------------------------------------------------------------ one scale for every plot
+  let offer = null;
+  function dropOffer() {
+    if (!offer) return;
+    clearTimeout(offer.timer);
+    if (!scaling || scaling.bar !== offer.bar) { clear(offer.bar); offer.bar.classList.remove('on'); offer.bar.dataset.has = ''; }
+    offer = null;
+  }
+  /** After a plot's scale was set (Fit 99%, Draw): offer it to every plot of the same channels. */
+  function offerEverywhere(v, host) {
+    dropOffer();
+    const m = v && v.model, L = v && v.L;
+    if (!m || !L) return;
+    const params = [m.x, m.y].filter(Boolean);
+    const bar = barIn(host);
+    clear(bar);
+    bar.dataset.has = '';
+    const use = ps => { dropOffer(); ps.forEach(p => scaleEverywhere(m.popId || null, p, v)); toast(ps.join(' and ') + (ps.length > 1 ? ' scales are' : ' scale is') + ' now the same in every plot'); };
+    FM.dom.append(bar, [h('span.small', 'Use in every plot:'),
+      params.map(p => h('button.btn.sm.primary.every-' + (p === m.x ? 'x' : 'y'), { 'data-tip': 'Every plot of ' + p + ' gets this range — and plots shown later start with it', on: { click: () => use([p]) } }, p)),
+      params.length > 1 ? h('button.btn.sm.every-both', { 'data-tip': 'Both axes in every plot', on: { click: () => use(params) } }, 'Both') : null,
+      h('button.btn.ghost.sm.icon', { 'aria-label': 'Close', 'data-tip': 'Only this plot', on: { click: dropOffer } }, icon('x'))]);
+    bar.classList.add('on');
+    bar.style.left = Math.round(Math.max(L.x0 + 2, (L.x0 + L.x1) / 2 - bar.offsetWidth / 2)) + 'px';
+    bar.style.top = Math.round(L.y0 + 8) + 'px';
+    offer = { bar, timer: setTimeout(dropOffer, 15000) };
+  }
+  /**
+   * The scale `param` has in the plot of population `popId`, in every plot: what that plot shows
+   * of the axis, its zoom included. `v`: the plot view showing it, found when not given.
+   */
+  function scaleEverywhere(popId, param, v) {
+    const ws = W();
+    const views = [pv].concat(Array.from(FM.gateSheet.views().values()).map(r => r.pv)).filter(p => p && p.model);
+    v = v || views.find(p => (p.model.popId || null) === (popId || null) && (p.model.x === param || p.model.y === param));
+    const spec = ws.viewScale(popId, param);
+    let a = null;
+    if (v) {
+      const w = v.currentWin();
+      if (w) a = v.model.x === param ? [w.x0, w.x1] : [w.y0, w.y1];
+      if (a && a[0] <= 1e-9 && a[1] >= 1 - 1e-9) a = null;
+    }
+    let s = spec;
+    // linear, log and arcsinh ranges take the zoom in; a logicle's bottom stays a zoom
+    if (a && (spec.type === 'lin' || spec.type === 'log' || spec.type === 'asinh')) {
+      const sc = FM.transforms.makeScale(spec);
+      s = Object.assign({}, spec, { min: sc.inv(a[0]), max: sc.inv(a[1]) });
+      a = null;
+    }
+    ws.useScaleEverywhere(param, s, a);
+    // plots on screen read their saved zoom again
+    views.forEach(p => { if (p.model.x === param || p.model.y === param) { p._zoomTouched = false; p.liveZoom = null; p.render(); } });
+  }
+  FM.scaleEverywhere = (popId, param) => scaleEverywhere(popId, param);
+
+  /** The Draw buttons show which plot is being drawn on. */
+  function markDrawing() {
+    if (els.axisCorner) { const b = els.axisCorner.querySelector('.corner-draw'); if (b) b.classList.toggle('on', !!scaling && scaling.pv === pv); }
+    if (els.sheet) els.sheet.querySelectorAll('.sheet-draw').forEach(b => b.classList.toggle('on', !!scaling && FM.gateSheet.viewOf(b.closest('.sheet-card')) === scaling.pv));
+  }
+  function endScaleBox() {
+    const s = scaling;
+    scaling = null;
+    if (s) {
+      if (s.pv.scaleBox) s.pv.endScaleBox();
+      clear(s.bar);
+      s.bar.classList.remove('on');
+    }
+    markDrawing();
+  }
+  /** Set the axes to the box drawn: the plot then shows just what was inside it. */
+  function applyScaleBox() {
+    if (!scaling || !scaling.pv.scaleBox || !scaling.pv.scaleBox.box) return;
+    const ws = W(), v = scaling.pv, m = v.model, scalingHost = scaling.host;
+    const r = FM.autofit.scaleToBox(ws, m.popId || null, [m.x, m.y].filter(Boolean), v.scaleBox.box);
+    endScaleBox();
+    if (!r) { toast('That box cannot be a scale here'); return; }
+    Object.keys(r.specs).forEach(p => ws.setViewRange(m.popId || null, p, r.specs[p]));
+    if (r.win) v.setWin(r.win); else v.resetZoom();
+    offerEverywhere(v, scalingHost);
+  }
+  /** The bar with OK: under the box once there is one, else a hint at the top of the plot. */
+  function placeScaleBar(r) {
+    if (!scaling) return;
+    const bar = scaling.bar, L = scaling.pv.L;
+    if (!L) return;
+    const has = !!r, small = L.x1 - L.x0 < 260;
+    if (bar.dataset.has !== String(has) || !bar.firstChild) {
+      clear(bar);
+      bar.dataset.has = String(has);
+      if (has) bar.append(
+        h('button.btn.sm.primary.scale-ok', { 'data-tip': 'Set the axes to this box (Enter)', on: { click: applyScaleBox } }, icon('check'), 'OK'),
+        h('button.btn.sm', { 'data-tip': 'Keep the scales as they are (Esc)', on: { click: endScaleBox } }, 'Cancel'));
+      else bar.append(
+        h('span.small', small ? 'Drag a box' : 'Drag a box around what the plot should show'),
+        h('button.btn.sm', { 'data-tip': 'Keep the scales as they are (Esc)', on: { click: endScaleBox } }, 'Cancel'));
+    }
+    bar.classList.add('on');
+    const hostH = scaling.host.getBoundingClientRect().height;
+    const bw = bar.offsetWidth, bh = bar.offsetHeight;
+    let x, y;
+    if (has) {
+      // under the box's lower-right corner, like a gate's label; inside it when the plot ends there
+      x = r.r - bw; y = r.b + 6;
+      if (y + bh > Math.min(L.y1 + 2, hostH - 4)) y = r.b - bh - 6;
+      x = Math.max(L.x0 + 4, Math.min(L.x1 - bw - 4, x));
+      y = Math.max(L.y0 + 4, y);
+    } else { x = Math.max(L.x0 + 2, (L.x0 + L.x1) / 2 - bw / 2); y = L.y0 + 8; }
+    bar.style.left = Math.round(x) + 'px';
+    bar.style.top = Math.round(y) + 'px';
+  }
+
+  /** One plot (model m, drawn by plot view v): its axes framed tightly on its population. */
+  function fitPlot(ws, m, v) {
+    const r = FM.autofit.fitCorner(ws, m.popId || null, [m.x, m.y].filter(Boolean), 0.01);
+    if (!r) return false;
+    Object.keys(r.specs).forEach(p => ws.setViewRange(m.popId || null, p, r.specs[p]));
+    if (v) { if (r.win) v.setWin(r.win); else v.resetZoom(); }
+    return true;
+  }
+  /** The toolbar's Fit: the plot on its own, or every plot on the worksheet. */
+  function fitShown(m) {
+    if (!sheetMode()) { fitToCorner(m); return; }
+    const ws = W();
+    let n = 0;
+    FM.gateSheet.views().forEach(rec => { if (rec.pv.model && fitPlot(ws, rec.pv.model, rec.pv)) n++; });
+    if (!n) toast('No events to fit');
+  }
+
   /** Put the axis pickers where the axis titles would be. */
   function placeAxes(L) {
     if (!els.axisX) return;
@@ -20214,6 +21794,9 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     els.axisY.style.left = Math.max(0, L.x0 - 88) + 'px';
     els.axisY.style.top = ((L.y0 + L.y1) / 2 + yw / 2) + 'px';
     els.axisSwap.style.left = Math.max(0, L.x0 - 40) + 'px';
+    // the tight fit sits in the plot's lower-left corner, where it starts the axes from
+    els.axisCorner.style.left = Math.max(0, L.x0 - els.axisCorner.offsetWidth - 26) + 'px';   // clear of the first x label
+    els.axisCorner.style.top = (L.y1 + 3) + 'px';
     els.axisSwap.style.top = (L.y1 + 26) + 'px';
     // drawing hints and coordinates sit inside the plot's bottom edge, clear of the axis pickers
     els.status.style.left = (L.x0 + 6) + 'px';
@@ -20221,12 +21804,57 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     els.status.style.top = (L.y1 - 26) + 'px';
   }
 
-  function toggleFocus() {
-    FM.ui.focus = !FM.ui.focus;
+  // the side panels beside the plot: the populations on the left, the wells on the right
+  const SIDE = {
+    tree: { name: 'the populations', w: 'treeW', closed: 'treeClosed', close: 'left' },
+    wells: { name: 'the wells panel', w: 'wellsW', closed: 'wellsClosed', close: 'right' },
+  };
+
+  /**
+   * The line between the plot and a side panel (`side`: 'tree' or 'wells'): drag it to share the
+   * width between them (double-click: back to the default), or click its arrow to close the panel.
+   */
+  function panelSplitter(side) {
+    const S = SIDE[side], left = side === 'tree';
+    const line = h('div.split-line.' + side + '-split', { 'data-tip': 'Drag to resize · double-click to reset', 'aria-label': 'Resize ' + S.name, role: 'separator' },
+      h('button.panel-close.' + side + '-close', { 'data-tip': 'Close ' + S.name, 'aria-label': 'Close ' + S.name, on: { click: () => setPanelClosed(side, true) } }, icon(S.close)));
+    line.addEventListener('dblclick', e => {
+      if (e.target.closest('.panel-close')) return;
+      FM.ui[S.w] = null; FM.savePrefs();
+      const wrap = line.closest('.gate-wrap');
+      if (wrap) wrap.style.removeProperty('--' + side + '-w');
+    });
+    line.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.panel-close')) return;
+      const wrap = line.closest('.gate-wrap');
+      if (!wrap) return;
+      e.preventDefault();
+      const pr = line.parentNode.getBoundingClientRect(), plot = els.plotPanel.getBoundingClientRect();
+      // the plot keeps at least 380px; the panel stays at least 160px wide
+      const maxW = Math.max(160, left ? plot.right - pr.left - 380 - 10 : pr.right - plot.left - 380 - 10);
+      let w = pr.width;
+      wrap.classList.add('resizing');
+      const move = ev => {
+        w = Math.round(Math.max(160, Math.min(maxW, left ? ev.clientX - pr.left - 5 : pr.right - ev.clientX - 5)));
+        wrap.style.setProperty('--' + side + '-w', w + 'px');
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        wrap.classList.remove('resizing');
+        FM.ui[S.w] = w; FM.savePrefs();
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+    });
+    return line;
+  }
+
+  function setPanelClosed(side, closed) {
+    FM.ui[SIDE[side].closed] = closed;
     FM.savePrefs();
     const wrap = root && root.querySelector('.gate-wrap');
-    if (wrap) wrap.classList.toggle('focus', FM.ui.focus);
-    renderAll();
+    if (wrap) wrap.classList.toggle(side + '-closed', closed);
   }
 
   function keepSelectionIfFits() {
@@ -20304,10 +21932,8 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     els.crumbs.appendChild(h('span.grow'));
     els.crumbs.appendChild(h('div.seg.sm.layout-seg', { role: 'group', 'aria-label': 'Layout' }, [['single', 'One plot', 'One large plot — gate step by step'], ['sheet', 'Worksheet', 'Every plot of this sample side by side, with a statistics table — move them where you like']].map(([v, l, tip]) =>
       h('button' + ((sheetMode() ? 'sheet' : 'single') === v ? '.on' : ''), { 'data-tip': tip, 'aria-pressed': (sheetMode() ? 'sheet' : 'single') === v ? 'true' : 'false', on: { click: () => setLayout(v) } }, l))));
-    els.crumbs.appendChild(h('button.btn.ghost.sm', { 'data-tip': 'Frame both axes on the events in ' + ws.popName(m.popId) + ' (all wells)',
-      on: { click: () => { ws.refitView(m.popId, [m.x, m.y].filter(Boolean)); if (pv) pv.resetZoom(); if (suggestion) runSuggest(); } } }, icon('fit'), 'Fit'));
-    els.crumbs.appendChild(h('button.btn.sm' + (FM.ui.focus ? '.on' : ''), { 'data-tip': (FM.ui.focus ? 'Show the side panels' : 'Enlarge the plot — hide side panels and filmstrip') + ' (F)',
-      on: { click: toggleFocus } }, icon(FM.ui.focus ? 'shrink' : 'expand'), FM.ui.focus ? 'Exit focus' : 'Focus'));
+    els.crumbs.appendChild(h('button.btn.ghost.sm', { 'data-tip': (sheetMode() ? 'Fit every plot on the worksheet tightly to its events' : 'Fit both axes tightly to the events in ' + ws.popName(m.popId)) + ' (all wells): the smallest at the lower-left corner, the largest 1% inside the edge',
+      on: { click: () => fitShown(m) } }, icon('fit'), 'Fit'));
     // the filmstrip's tiles are thumbnails; this puts the same plots on a page, full size
     els.crumbs.appendChild(h('button.btn.sm', { 'data-tip': 'Put plots on the figure page: this plot for every well, or the whole gating strategy',
       on: { click: e => menu(e.currentTarget, [
@@ -20319,8 +21945,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       ]) } }, icon('grid'), 'To figure', icon('down')));
     const g = FM.ui.gateId ? ws.gate(FM.ui.gateId) : null;
     if (g) els.crumbs.appendChild(h('button.btn.sm.crumb-open', { on: { click: () => drill(g.id) }, 'data-tip': 'Plot the events inside ' + g.name + ' to gate further (double-click the gate)' }, 'Open ', h('strong', g.name), icon('right')));
-    if (!m.y) els.crumbs.appendChild(h('button.btn.sm' + (FM.ui.overlay ? '.on' : ''), { 'data-tip': 'Overlay the other wells of this condition', 'aria-pressed': FM.ui.overlay ? 'true' : 'false',
-      on: { click: () => FM.setUI({ overlay: !FM.ui.overlay }) } }, icon('layers'), 'Replicates'));
+    els.crumbs.appendChild(overlayButton(m));
     els.crumbs.appendChild(dotControl());
     els.crumbs.appendChild(h('button.btn.ghost.sm', { 'data-tip': 'Density colours', on: { click: e => cmapMenu(e.currentTarget) } },
       h('span.cmap-swatch', { style: { background: FM.colormaps.cssGradient(FM.ui.cmap) } })));
@@ -20329,6 +21954,110 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
         { label: 'This plot as PNG', icon: 'download', fn: () => FM.dom.download(pngName(m), dataURLtoBlob(pv.exportPNG())) },
         { label: 'Events in ' + ws.popName(m.popId) + ' (CSV)…', icon: 'download', fn: () => FM.io.exportEventsDialog({ popId: m.popId || null }) },
       ], { align: 'right' }) } }, icon('download')));
+  }
+
+  // -------------------------------------------------------------- overlays
+  /** The Overlay button: shows how many wells are overlaid, and opens the picker beside it. */
+  function overlayButton(m) {
+    const on = !!FM.ui.overlay && !m.y;
+    const n = on ? FM.overlays.list(m.sample).length : 0;
+    return h('button.btn.sm.overlay-btn' + (on ? '.on' : ''), {
+      'data-tip': m.y ? 'Overlay other wells on a histogram of ' + W().paramLabel(m.x) : 'Choose which wells to overlay on this histogram',
+      'aria-pressed': on ? 'true' : 'false', 'aria-haspopup': 'dialog',
+      on: { click: e => {
+        // a click on the button while the picker is open closes it (the picker shuts on mousedown)
+        if (Date.now() - overlayClosedAt < 300) return;
+        openOverlayPicker(e.currentTarget);
+      } } },
+      icon('layers'), 'Overlay', on && n ? h('span.overlay-count', String(n)) : null, icon('down'));
+  }
+
+  let overlayClosedAt = 0;
+  /** Picker of the wells overlaid on the histogram, opened right next to the Overlay button.
+   *  Opening it turns overlays on; the switch at its top turns them off. */
+  function openOverlayPicker(anchor) {
+    const m = current();
+    const body = h('div.overlay-pop');
+    if (m.y) {
+      // overlays compare histograms: offer to switch this plot to one
+      body.appendChild(h('div.overlay-head', h('div', h('div.eyebrow', 'Overlay'), h('div.overlay-title', 'Compare wells on a histogram'))));
+      body.appendChild(h('p.muted.small', 'Overlays draw other wells as coloured curves over a histogram. This plot is ' + W().paramLabel(m.x) + ' against ' + W().paramLabel(m.y) + '.'));
+      body.appendChild(h('div.row', h('button.btn.sm.primary', { on: { click: () => {
+        FM.dom.closePop();
+        W().setView(m.popId, { x: m.x, y: null });
+        FM.setUI({ overlay: true, gateId: null });
+        FM.dom.frame(() => { const b = root && root.querySelector('.overlay-btn'); if (b) openOverlayPicker(b); });
+      } } }, 'Show ' + W().paramLabel(m.x) + ' as a histogram')));
+      popover(anchor, body, { width: 320 });
+      return;
+    }
+    const sample = m.sample;
+    const picked = () => FM.overlays.list(sample).map(s => s.key);
+    const setPicked = keys => {
+      const max = FM.overlays.MAX;
+      if (keys.length > max) toast('Up to ' + max + ' wells can be overlaid at once — the first ' + max + ' are shown');
+      FM.setUI({ overlay: true, overlayKeys: keys.filter(k => k !== sample.key).slice(0, max) });
+      draw();
+    };
+    const toggle = (key, yes) => {
+      const cur = picked().filter(k => k !== key);
+      setPicked(yes ? cur.concat([key]) : cur);
+    };
+    const draw = () => {
+      clear(body);
+      const on = !!FM.ui.overlay;
+      const keys = picked();
+      const sel = new Set(keys);
+      const g0 = W().groupOf(sample.key);
+      const cols = FM.overlays.colors(keys.length, g0 ? g0.color : null);
+      body.appendChild(h('div.overlay-head',
+        h('div', h('div.eyebrow', 'Overlay on this histogram'), h('div.overlay-title', on ? keys.length + (keys.length === 1 ? ' well' : ' wells') + ' overlaid' : 'Overlays are off')),
+        h('label.switch', { 'data-tip': on ? 'Hide the overlays' : 'Show the overlays' },
+          h('input', { type: 'checkbox', checked: on, on: { change: e => { FM.setUI({ overlay: e.target.checked }); draw(); } } }), h('span.switch-track'))));
+      body.appendChild(h('div.overlay-base',
+        h('span.overlay-sw.fill', { style: { background: g0 ? g0.color : 'var(--accent)' } }),
+        h('span', h('strong', sample.well || sample.name), h('span.muted', ' — this well, filled'))));
+      body.appendChild(h('div.row.overlay-quick',
+        g0 ? h('button.btn.sm', { 'data-tip': 'The other wells of ' + g0.name, on: { click: () => setPicked(W().samplesIn(g0.id).filter(s => !W().wellInfo(s.key).excluded).map(s => s.key)) } }, 'Replicates of ' + g0.name) : null,
+        h('button.btn.sm', { on: { click: () => setPicked(W().samples.filter(s => !W().wellInfo(s.key).excluded).map(s => s.key)) } }, 'All wells'),
+        h('button.btn.sm.ghost', { disabled: !keys.length, on: { click: () => setPicked([]) } }, 'Clear')));
+      // every well, by condition
+      const list = h('div.overlay-list' + (on ? '' : '.off'));
+      const groups = W().doc.groups.map(g => ({ g, samples: W().samplesIn(g.id) })).filter(x => x.samples.length);
+      const loose = W().samples.filter(s => !W().groupOf(s.key));
+      if (loose.length) groups.push({ g: null, samples: loose });
+      groups.forEach(({ g, samples }) => {
+        const others = samples.filter(s => s.key !== sample.key);
+        const all = others.length && others.every(s => sel.has(s.key));
+        list.appendChild(h('label.overlay-group',
+          h('input', { type: 'checkbox', checked: all, disabled: !others.length, on: { change: e => {
+            const set = new Set(picked());
+            others.forEach(s => e.target.checked ? set.add(s.key) : set.delete(s.key));
+            // keep the order wells were picked in, newly added at the end
+            const prev = picked().filter(k => set.has(k));
+            setPicked(prev.concat(others.map(s => s.key).filter(k => set.has(k) && !prev.includes(k))));
+          } } }),
+          g ? h('span.swatch', { style: { background: g.color } }) : null,
+          h('span', g ? g.name : 'No condition'), h('span.faint.small', ' ' + samples.length)));
+        samples.forEach(s => {
+          const me = s.key === sample.key;
+          const i = keys.indexOf(s.key);
+          const info = W().wellInfo(s.key);
+          list.appendChild(h('label.overlay-row' + (me ? '.me' : '') + (i >= 0 ? '.picked' : ''),
+            h('input', { type: 'checkbox', checked: me || i >= 0, disabled: me, on: { change: e => toggle(s.key, e.target.checked) } }),
+            h('span.overlay-sw', { style: i >= 0 ? { background: cols[i] } : {} }),
+            h('span.mono', s.well || s.name),
+            me ? h('span.faint.small', 'plotted') : null,
+            info.excluded ? h('span.faint.small', 'excluded') : null));
+        });
+      });
+      body.appendChild(list);
+      body.appendChild(h('p.muted.small.overlay-note', 'Each curve is scaled to its own peak (% of mode), so shapes compare across wells with different event counts.'));
+    };
+    draw();
+    // place the picker beside the button before turning overlays on re-renders the toolbar
+    popover(anchor, body, { width: 300, focus: false, onClose: () => { overlayClosedAt = Date.now(); } });
+    if (!FM.ui.overlay) { FM.setUI({ overlay: true }); draw(); }
   }
 
   function renderStatus() {
@@ -20346,6 +22075,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       polygon: pv && pv.draft ? 'Click to add points · click the first point or press Enter to close · Backspace removes the last point · Esc cancels'
         : 'Click to place the first point of the polygon',
       rect: 'Drag to draw a rectangle',
+      para: pv && pv.draft ? 'Move out to give it its width and tilt, then click · Esc cancels' : 'Drag one side of the parallelogram',
       ellipse: 'Drag a box — the ellipse fits inside it; then turn and stretch it by its handles',
       quad: 'Click where the quadrant lines should cross — four gates are created at once',
       range: 'Drag across the histogram to draw a range',
@@ -20738,7 +22468,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
   function setTool(t) {
     if (pv) pv.cancelDraft();
     const m = pv && pv.model;
-    if (m && ((t === 'range' && m.y) || ((t === 'polygon' || t === 'rect' || t === 'ellipse' || t === 'quad') && !m.y))) {
+    if (m && ((t === 'range' && m.y) || ((t === 'polygon' || t === 'para' || t === 'rect' || t === 'ellipse' || t === 'quad') && !m.y))) {
       toast(t === 'range' ? 'Range gates are drawn on histograms — set Y to Histogram' : 'That gate needs a 2-D plot — pick a Y parameter');
       return;
     }
@@ -20939,6 +22669,8 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     // every shortcut here is a bare key: Ctrl+P must stay Print, not the polygon tool
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     const k = e.key;
+    if (scaling && k === 'Escape') { endScaleBox(); return true; }
+    if (scaling && k === 'Enter') { applyScaleBox(); return true; }
     if (k === 'ArrowLeft') { step(-1); return true; }
     if (k === 'ArrowRight') { step(1); return true; }
     if (suggestion && k === 'Enter') { acceptSuggestion(); return true; }
@@ -20949,7 +22681,6 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     if (k === '0') { pv.resetZoom(); return true; }
     if (k === '[') { setDotScale(-1); return true; }
     if (k === ']') { setDotScale(1); return true; }
-    if (k === 'f' || k === 'F') { toggleFocus(); return true; }
     if (k === 'Escape') {
       if (pv.cancelDraft()) return true;
       if (FM.ui.tool !== 'select') { setTool('select'); return true; }
@@ -20960,7 +22691,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     if (k === 'Backspace' && pv.draft) { pv.undoDraftPoint(); return true; }
     if ((k === 'Delete' || k === 'Backspace') && FM.ui.gateId && !pv.draft) { deleteGate(FM.ui.gateId); return true; }
     if (k === 'F2' && FM.ui.gateId) { renamePopover(FM.ui.gateId); return true; }
-    const map = { v: 'select', p: 'polygon', r: 'rect', e: 'ellipse', q: 'quad', h: 'range' };
+    const map = { v: 'select', p: 'polygon', r: 'rect', a: 'para', e: 'ellipse', q: 'quad', h: 'range' };
     if (map[k.toLowerCase()]) { setTool(map[k.toLowerCase()]); return true; }
     return false;
   }
@@ -22366,7 +24097,9 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     const cmpVal = g.compare === 'control' ? 'vs:' + g.control : g.compare;
     const cmpSel = h('select.input.sm.anv-cmp', { 'aria-label': 'Comparisons', on: { change: e => {
       const v = e.target.value;
-      if (v.startsWith('vs:')) set({ compare: 'control', control: v.slice(3) }); else set({ compare: v });
+      // letters are read across every pair: another comparison goes back to stars
+      const back = g.pText === 'letters' && v !== 'all' ? { pText: 'stars' } : {};
+      if (v.startsWith('vs:')) set(Object.assign({ compare: 'control', control: v.slice(3) }, back)); else set(Object.assign({ compare: v }, back));
     } } },
       h('option', { value: 'all', selected: cmpVal === 'all' }, 'all pairs'),
       shown.map(x => h('option', { value: 'vs:' + x.id, selected: cmpVal === 'vs:' + x.id }, 'each vs ' + x.name)),
@@ -22397,15 +24130,19 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
         G().PAIR_BY.map(p => h('option', { value: p.id, selected: g.pairBy === p.id, title: p.tip }, p.label)))) : null,
       h('label.anv-opt.anv-showvals', { 'data-tip': 'Write each condition’s ' + (g.kind === 'box' ? 'median' : 'mean') + ' over its ' + (g.kind === 'bar' ? 'bar' : 'data') },
         h('input', { type: 'checkbox', checked: !!g.showValues, on: { change: e => set({ showValues: e.target.checked }) } }), h('span.small', 'Show values')),
-      h('label.anv-opt.anv-showns', { 'data-tip': 'Draw a bracket for every comparison, not only P < 0.05' },
+      g.pText === 'letters' ? null : h('label.anv-opt.anv-showns', { 'data-tip': 'Draw a bracket for every comparison, not only P < 0.05' },
         h('input', { type: 'checkbox', checked: !!g.showNs, on: { change: e => set({ showNs: e.target.checked }) } }), h('span.small', 'Show ns')),
-      seg('anv-ptext', [{ id: 'stars', label: 'Stars', tip: '* P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001 (GraphPad style)' }, { id: 'exact', label: 'P values', tip: 'Print the P value on each bracket' }], g.pText, v => set({ pText: v })),
+      seg('anv-ptext', [{ id: 'stars', label: 'Stars', tip: '* P ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001 (GraphPad style)' }, { id: 'exact', label: 'P values', tip: 'Print the P value on each bracket' },
+        { id: 'letters', label: 'Letters', tip: 'A letter over each condition: conditions that share a letter are not significantly different (P > 0.05). Compares every pair.' }],
+      g.pText, v => set(v === 'letters' ? { pText: v, compare: 'all' } : { pText: v })),
       h('input.input.sm.anv-ylabel', { value: g.yLabel || '', placeholder: 'Y axis: ' + r.label, 'aria-label': 'Y axis title', on: { change: e => set({ yLabel: e.target.value.trim() }) } })));
 
     // ---- the graph and its numbers
     // draw a little larger than the graph's paper size: its text stays readable on screen
     if (svg) svg.style.width = Math.round(+svg.getAttribute('width') * 1.3) + 'px';
-    const fig = h('div.anv-fig', shown.length ? svg : h('div.empty', h('h2', 'No conditions on the graph'), h('p', 'Add one below the sentence, or assign wells to conditions on the Plate step.')));
+    const lettered = r.model.pText === 'letters' && r.model.letters && r.model.letters.some(Boolean);
+    const fig = h('div.anv-fig', shown.length ? [svg, lettered ? h('div.anv-letters-key.muted.small', 'Conditions that share a letter are not significantly different (adjusted P > 0.05' + (r.stats.method ? ', ' + r.stats.method : '') + ').') : null]
+      : h('div.empty', h('h2', 'No conditions on the graph'), h('p', 'Add one below the sentence, or assign wells to conditions on the Plate step.')));
     els.main.appendChild(h('div.anv-body', fig, results(g, r)));
   }
 
@@ -22440,6 +24177,7 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
     const st = r.stats;
     const P = FM.groupStats;
     const box = g.kind === 'box';
+    const letters = r.model.pText === 'letters' ? r.model.letters : null;
     const parts = [];
     if (st.test) {
       parts.push(h('div.anv-test', h('div.eyebrow', 'Test'), h('div.anv-testline', st.test.text),
@@ -22453,9 +24191,9 @@ FM.spectraData = {"source": "FPbase (https://www.fpbase.org) · Lambert TJ, Nat 
       }
     } else parts.push(h('div.anv-test', h('div.eyebrow', 'Test'), h('div.muted.small', 'No test: it needs at least two conditions with two or more values each.')));
     parts.push(h('table.tbl.anv-tbl.anv-sum-tbl',
-      h('thead', h('tr', h('th', 'Condition'), h('th.r', 'n'), r.nested ? h('th.r', 'Cells') : null, box ? [h('th.r', 'Median'), h('th.r', 'Q1'), h('th.r', 'Q3')] : [h('th.r', 'Mean'), h('th.r', 'SD'), h('th.r', 'SEM')])),
-      h('tbody', st.summary.map(s => h('tr', h('td', s.name), h('td.r.mono', String(s.n)), r.nested ? h('td.r.mono', s.cells.toLocaleString('en-US')) : null,
-        box ? [h('td.r.mono', num(s.median)), h('td.r.mono', num(s.q1)), h('td.r.mono', num(s.q3))] : [h('td.r.mono', num(s.mean)), h('td.r.mono', num(s.sd)), h('td.r.mono', num(s.sem))])))));
+      h('thead', h('tr', h('th', 'Condition'), h('th.r', 'n'), r.nested ? h('th.r', 'Cells') : null, box ? [h('th.r', 'Median'), h('th.r', 'Q1'), h('th.r', 'Q3')] : [h('th.r', 'Mean'), h('th.r', 'SD'), h('th.r', 'SEM')], letters ? h('th', 'Letters') : null)),
+      h('tbody', st.summary.map((s, i) => h('tr', h('td', s.name), h('td.r.mono', String(s.n)), r.nested ? h('td.r.mono', s.cells.toLocaleString('en-US')) : null,
+        box ? [h('td.r.mono', num(s.median)), h('td.r.mono', num(s.q1)), h('td.r.mono', num(s.q3))] : [h('td.r.mono', num(s.mean)), h('td.r.mono', num(s.sd)), h('td.r.mono', num(s.sem))], letters ? h('td.mono.anv-letter', letters[i] || '—') : null)))));
     if (r.notes.length) parts.push(h('div.anv-notes', r.notes.map(n => h('div.note.small', icon('info'), h('span', n)))));
     if (r.nested) parts.push(h('div.anv-how.muted.small', 'Each dot on the graph is a well; the test uses every cell, nested in its well: a linear mixed model with the well as a random effect (REML), so the wells — not the cells — are the replicates. ' +
       'Two conditions: nested t test; three or more: nested one-way ANOVA' + (g.compare === 'none' ? '' : ', then ' + (g.compare === 'control' ? 'Dunnett' : 'Tukey')) + ', as in GraphPad Prism. ' +
@@ -23310,6 +25048,12 @@ FM.guideMedia = {"load":{"src":"data:image/webp;base64,UklGRuy1AwBXRUJQVlA4WAoAA
 })(FM);
 
 </script>
-<script>FM.boot();</script>
+<script>
+/* the page as it was delivered, kept before the app changes the DOM: "Download FlowMate" saves it,
+   since a page opened from a file may not read its own file again. The page is read only up to
+   this script, so FM.boot() must stay in it: the saved copy then starts the app too */
+FM.pageSource = '<!doctype html>\n' + document.documentElement.outerHTML;
+FM.boot();
+</script>
 </body>
 </html>

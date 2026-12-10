@@ -23,9 +23,12 @@
     wellSel: [],               // wells picked on the Gate step's plate map, for bulk actions
     metricId: null,
     cmap: prefs.cmap || 'turbo',
-    gateLayout: prefs.gateLayout === 'sheet' ? 'sheet' : 'single',   // Gate step: one plot, or the worksheet of all plots
+    gateLayout: 'sheet',   // Gate step: the worksheet of all plots, always first; One plot is a click away
     dotScale: [0.5, 0.75, 1, 1.5, 2, 3].includes(prefs.dotScale) ? prefs.dotScale : 1,   // − / + on the Gate step: how big events are drawn
-    focus: !!prefs.focus,
+    wellsW: prefs.wellsW > 0 ? prefs.wellsW : null,   // Gate step: the wells panel's width, set by dragging its edge
+    wellsClosed: !!prefs.wellsClosed,
+    treeW: prefs.treeW > 0 ? prefs.treeW : null,   // and the populations panel's
+    treeClosed: !!prefs.treeClosed,
     bottomTab: prefs.bottomTab === 'table' ? 'table' : 'strip',   // Gate step's bottom panel
     tableMode: prefs.tableMode || 'parent',
     tableDelta: !!prefs.tableDelta,
@@ -38,7 +41,7 @@
     FM.bus.emit('ui', patch);
   };
   function savePrefs() {
-    FM.store.setJSON('prefs', { cmap: FM.ui.cmap, dotScale: FM.ui.dotScale, gateLayout: FM.ui.gateLayout, theme: FM.ui.theme, focus: FM.ui.focus, bottomTab: FM.ui.bottomTab, tableMode: FM.ui.tableMode, tableDelta: FM.ui.tableDelta, wellsShow2: FM.ui.wellsShow });
+    FM.store.setJSON('prefs', { cmap: FM.ui.cmap, dotScale: FM.ui.dotScale, theme: FM.ui.theme, wellsW: FM.ui.wellsW, wellsClosed: FM.ui.wellsClosed, treeW: FM.ui.treeW, treeClosed: FM.ui.treeClosed, bottomTab: FM.ui.bottomTab, tableMode: FM.ui.tableMode, tableDelta: FM.ui.tableDelta, wellsShow2: FM.ui.wellsShow });
   }
   FM.savePrefs = savePrefs;
 
@@ -209,6 +212,7 @@
       { label: 'Per-well gate statistics (CSV)', icon: 'download', fn: () => FM.io.exportWellsCSV(), disabled: !hasData },
       { label: 'All population statistics (CSV)', icon: 'download', fn: () => FM.io.exportPopStatsCSV(), disabled: !hasData || !ws.doc.gates.length },
       { label: 'Events — the value of every cell (CSV)…', icon: 'download', fn: () => FM.io.exportEventsDialog(), disabled: !hasData },
+      { label: 'Python script (FlowKit)…', icon: 'code', hint: 'reproducible', fn: () => FM.io.exportPython(), disabled: !hasData && !ws.doc.gates.length },
     ], { align: 'right' });
   }
 
@@ -253,7 +257,7 @@
           row(['1', '…', '6'], 'Go to step'), row(['Ctrl', 'Z'], 'Undo'), row(['Ctrl', 'Shift', 'Z'], 'Redo'),
           row(['Ctrl', 'S'], 'Save to My analyses'), row(['?'], 'This sheet')),
         h('div', h('div.eyebrow', 'Gate step'),
-          row(['←', '→'], 'Previous / next well'), row(['Wheel'], 'Zoom the plot · drag empty space to pan'), row(['+', '−', '0'], 'Zoom in / out / show all'), row(['F'], 'Focus: enlarge the plot'), row(['V'], 'Pointer'), row(['P'], 'Polygon gate'), row(['R'], 'Rectangle gate'), row(['Q'], 'Quadrant (four gates)'),
+          row(['←', '→'], 'Previous / next well'), row(['Wheel'], 'Zoom the plot · drag empty space to pan'), row(['+', '−', '0'], 'Zoom in / out / show all'), row(['V'], 'Pointer'), row(['P'], 'Polygon gate'), row(['R'], 'Rectangle gate'), row(['A'], 'Parallelogram gate'), row(['Q'], 'Quadrant (four gates)'),
           row(['E'], 'Ellipse gate'), row(['H'], 'Range gate (histograms)'), row(['G'], 'Suggest a gate'), row(['Enter'], 'Close polygon'), row(['Backspace'], 'Remove last polygon point'),
           row(['Esc'], 'Cancel drawing / deselect'), row(['Delete'], 'Delete selected gate'),
           row(['Alt', 'click'], 'Remove a polygon vertex'), row(['Dbl-click'], 'Open the population inside a gate'))),

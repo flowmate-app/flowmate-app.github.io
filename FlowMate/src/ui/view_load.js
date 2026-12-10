@@ -40,7 +40,7 @@
       h('div.dz-or', h('span', 'or')),
       h('div.row.dz-demos',
         h('button.btn.ghost', { 'data-tip': 'An 18-well plate of synthetic data with three dyes, and the controls to unmix them — the guide walks through it', on: { click: () => { FM.loadDemo({ controls: true }); render(); } } }, icon('flask'), 'Explore with a demo plate')));
-    const out = [zone, FM.library.recentPanel()];
+    const out = [zone, FM.library.recentPanel(), offlineCard()];
     FM.dom.frame(() => { if (stopCell) stopCell(); stopCell = FM.brand.flowCell(cell); });
     // an analysis kept in My analyses is listed there, with its data
     if (restore && !restore.lib) {
@@ -55,6 +55,52 @@
         h('button.btn.ghost.icon', { 'data-tip': 'Dismiss', on: { click: e => { FM.store.remove('autosave'); e.currentTarget.closest('.restore').remove(); } } }, icon('x'))));
     }
     return out;
+  }
+
+  // --------------------------------------------------------- run locally
+  /** "Download and run locally": the whole app is this one HTML file, so saving it is installing it. */
+  function offlineCard() {
+    const local = location.protocol === 'file:';
+    return h('div.restore.offline-card',
+      h('div.restore-icon', icon('download')),
+      h('div.grow',
+        h('div', h('strong', local ? 'Running locally' : 'Download and run locally')),
+        h('div.muted', local
+          ? 'This copy runs from a file on your computer, with no internet connection. Save another copy to put it on another computer or share it.'
+          : 'Save FlowMate as one file, then open it from your computer. It works with no internet connection and needs no installation.')),
+      h('button.btn', { 'data-tip': 'Save FlowMate.html: the whole program in one file', on: { click: downloadApp } }, icon('download'), local ? 'Save a copy' : 'Download FlowMate'));
+  }
+
+  /** The program's own file: fetched as served on a website; otherwise the copy the page kept as it loaded. */
+  async function appSource() {
+    if (location.protocol !== 'file:') {
+      try {
+        const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
+        if (r.ok) return await r.text();
+      } catch (_) { /* fall back to the kept copy */ }
+    }
+    return FM.pageSource || null;
+  }
+
+  async function downloadApp() {
+    const text = await appSource();
+    if (!text) { toast('Could not read FlowMate’s own file to save it', { level: 'crit' }); return; }
+    // a development page loads its code from other files; the built app holds everything inline
+    if (/<script[^>]+src=["'][^"']*src\/(core|ui)\//.test(text)) {
+      toast('This is a development page; run python build.py and use dist/FlowMate.html instead', { level: 'warn' });
+      return;
+    }
+    FM.dom.download('FlowMate.html', new Blob([text], { type: 'text/html' }));
+    FM.dom.modal({
+      title: 'FlowMate is downloading',
+      subtitle: 'One file, FlowMate.html, holds the whole program.',
+      body: h('ol.offline-steps',
+        h('li', 'Find ', h('strong', 'FlowMate.html'), ' in your Downloads folder. Move it anywhere you like, for example your Desktop.'),
+        h('li', 'Double-click it. It opens in your web browser (Chrome, Edge, Firefox or Safari) and works exactly like this page.'),
+        h('li', 'No internet is needed after that. Your FCS files are read on your computer and never uploaded.'),
+        h('li', 'Analyses in My analyses stay where you saved them: the browser keeps each copy’s list apart.')),
+      buttons: [{ label: 'Done', primary: true }],
+    });
   }
 
   // ----------------------------------------------------------------- files

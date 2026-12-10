@@ -174,6 +174,12 @@
         popSelect(it, list, i, ctx),
         h('span.mono.muted.small', fmtCount(n)),
         h('span.grow'),
+        h('button.btn.sm.sheet-fit', { 'data-tip': 'Fit both axes tightly to every event: the smallest at the lower-left corner, the largest 1% inside the edge',
+          on: { click: () => ctx.fit(rec.pv, rec.host) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+            FM.dom.s('path', { d: 'M4 10V20H14M4 20L13 11M20 4v6M20 4h-6' })), '99%'),
+        h('button.btn.sm.sheet-draw' + (ctx.drawing(rec.pv) ? '.on' : ''), { 'data-tip': 'Draw the scale: drag a box around what this plot should show, adjust it, then OK',
+          on: { click: () => ctx.draw(rec.pv, rec.host) } }, FM.dom.s('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+            FM.dom.s('path', { d: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' })), 'Draw'),
         h('button.btn.ghost.sm.icon', { 'data-tip': 'Open this plot on its own', 'aria-label': 'Open', on: { click: () => ctx.single(it) } }, icon('expand')),
         h('button.btn.ghost.sm.icon', { 'data-tip': 'Take this plot off the worksheet', 'aria-label': 'Remove plot', on: { click: () => remove(ws, list, i) } }, icon('x'))),
       // each axis: its parameter, and its scale (Lin, Log, Logicle… and the range) — the same button as on the single plot
@@ -246,6 +252,11 @@
   function destroy() { hosts.forEach(v => v.pv.destroy()); hosts = new Map(); }
   /** The card plot views (for the UI test). */
   function views() { return hosts; }
+  /** The plot view of a card element. */
+  function viewOf(card) {
+    const rec = card && hosts.get(card.dataset.id);
+    return rec ? rec.pv : null;
+  }
 
-  FM.gateSheet = { render, destroy, items, views };
+  FM.gateSheet = { render, destroy, items, views, viewOf };
 })(FM);

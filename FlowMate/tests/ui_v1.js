@@ -38,6 +38,7 @@
   const asFile = async (path, name, type) => new File([await (await fetch(path)).arrayBuffer()], name, { type: type || 'application/octet-stream' });
 
   async function run() {
+    FM.ui.gateLayout = 'single';   // these steps drive the one-plot layout; the worksheet is the default
     await wait(300);
 
     await step('workspace: empty, it is the Load screen with the FlowJo option', async () => {

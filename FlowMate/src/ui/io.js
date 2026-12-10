@@ -328,6 +328,25 @@
     ]);
   }
 
-  FM.io = { saveWorkspace, saveTemplate, openDocument, openDocumentFile, applyDocument, exportWellsCSV, exportPopStatsCSV, eventsCSV, exportEventsDialog, toCSV, downloadCSV, gatesInOrder, safeName,
+  /** The analysis as a Python script that repeats it with FlowKit; explains what it is and how to run it. */
+  function exportPython() {
+    const { h, modal, download } = FM.dom;
+    let r;
+    try { r = FM.pyexport.exportPython(W()); } catch (e) { toast('Could not write the Python script: ' + e.message, { level: 'crit' }); return; }
+    download(r.filename, new Blob([r.code], { type: 'text/x-python' }));
+    modal({
+      title: 'Python script saved',
+      subtitle: r.filename + ' repeats this analysis with FlowKit, the open-source Python library for flow cytometry (ISAC Gating-ML 2.0).',
+      body: h('div',
+        h('ol.offline-steps',
+          h('li', 'Install the libraries once: ', h('code', 'pip install flowkit pandas')),
+          h('li', 'Open the script and set ', h('code', 'FCS_FOLDER'), ' at the top to the folder with your FCS files.'),
+          h('li', 'Run it: ', h('code', 'python ' + r.filename), '. It writes the population counts and your Measure tables as CSV files.')),
+        r.warnings.length ? h('div', h('p.muted.small', { style: { marginTop: '12px' } }, 'Worth knowing:'), h('ul.imp-notes', r.warnings.map(x => h('li', x)))) : null),
+      buttons: [{ label: 'Done', primary: true }],
+    });
+  }
+
+  FM.io = { exportPython, saveWorkspace, saveTemplate, openDocument, openDocumentFile, applyDocument, exportWellsCSV, exportPopStatsCSV, eventsCSV, exportEventsDialog, toCSV, downloadCSV, gatesInOrder, safeName,
     copyRich, copyText, copyImage, sendToPlotMate };
 })(FM);

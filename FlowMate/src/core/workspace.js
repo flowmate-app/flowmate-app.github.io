@@ -240,7 +240,9 @@
     const o = v.ranges[param];
     // a plot keeps a transform of its own (o.own) until the channel's is changed for every plot
     if (o && (o.type === g.type || o.own)) return o;
-    const fit = FM.autofit.fitScale(this, popId, param) || g;
+    // a scale set for every plot (useScaleEverywhere) is where new plots start too
+    const fit = g.fixed ? Object.assign({}, g) : FM.autofit.fitScale(this, popId, param) || g;
+    delete fit.fixed;
     v.ranges[param] = fit;
     return fit;
   };
@@ -280,6 +282,33 @@
     this.update('Change ' + name + ' axis', d => {
       d.params[name] = Object.assign({}, d.params[name], { scale: spec });
       Object.values(d.views).forEach(v => { if (v && v.ranges) delete v.ranges[name]; });
+    }, { kind: 'axes' });
+  };
+
+  /**
+   * One plot's scale for `param` in every plot: each population's view takes `spec`, and plots
+   * shown later start from it (the channel's scale, marked fixed). axisWin: [t0, t1], the part of
+   * the axis shown when it is zoomed (how a logicle's bottom is set), or null for all of it.
+   * Plots showing `param` get that part of the axis; their other axis keeps its zoom.
+   */
+  P.useScaleEverywhere = function (param, spec, axisWin) {
+    const s = Object.assign({}, spec);
+    delete s.own; delete s.fixed;
+    this.update('Use this ' + param + ' scale in every plot', d => {
+      d.params[param] = Object.assign({}, d.params[param], { scale: Object.assign({}, s, { fixed: true }) });
+      Object.keys(d.views).forEach(k => {
+        let v = d.views[k];
+        if (!v) return;
+        d.views[k] = v = Object.assign({}, v, { ranges: Object.assign({}, v.ranges, { [param]: Object.assign({}, s) }) });
+        if (!v.x || (v.x !== param && v.y !== param)) return;
+        const z = v.zoom && v.zoom.x === v.x && (v.zoom.y || null) === (v.y || null) ? v.zoom.win : null;
+        const w = Object.assign({ x0: 0, x1: 1, y0: 0, y1: 1 }, z || {});
+        const a = axisWin || [0, 1];
+        if (v.x === param) { w.x0 = a[0]; w.x1 = a[1]; }
+        if (v.y === param) { w.y0 = a[0]; w.y1 = a[1]; }
+        const full = w.x0 <= 1e-9 && w.x1 >= 1 - 1e-9 && w.y0 <= 1e-9 && w.y1 >= 1 - 1e-9;
+        v.zoom = full ? null : { x: v.x, y: v.y || null, win: w };
+      });
     }, { kind: 'axes' });
   };
 

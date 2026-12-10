@@ -42,7 +42,7 @@
   /**
    * model: { title?, yLabel, kind, error: 'sd'|'sem', groups: [{ name, color, values: [{ v, label }], summary }],
    *          sets: [[number|null per group]] (paired), comparisons: [{ a, b, p, stars }] (indices into groups),
-   *          showNs, pText: 'stars'|'exact' }
+   *          showNs, pText: 'stars'|'exact'|'letters', letters: [string per group] (with 'letters') }
    * → <svg> with width and height set, ready to show or serialise.
    */
   /** A value as written over a bar: whole numbers with separators, smaller ones to 3 significant digits. */
@@ -88,6 +88,9 @@
     let brackets = (model.comparisons || []).map(c => ({ i: Math.min(c.a, c.b), j: Math.max(c.a, c.b), p: c.p,
       label: model.pText === 'exact' ? FM.groupStats.pText(c.p).replace(/^(?=\d)/, 'P = ').replace(/^</, 'P < ').replace(/^>/, 'P > ') : c.stars }));
     if (!model.showNs) brackets = brackets.filter(b => b.p <= 0.05);
+    // letters replace the brackets: one string over each condition
+    const letters = model.pText === 'letters' && model.letters ? model.letters : null;
+    if (letters) brackets = [];
     // the value written over each condition: the mean (the median on a box plot), just above its bar,
     // error bar or box — brackets then stack above the label as they do above the data
     const valueOf = s => (kind === 'box' ? s.median : s.mean);
@@ -106,7 +109,8 @@
     });
     const STEP = 25, PADB = 12;
     const placed = FM.pubtext ? FM.pubtext.stackBrackets(brackets, tops, STEP, PADB) : [];
-    const minY = placed.length ? Math.min(...placed.map(b => b.y)) - 18 : 0;
+    const letterY = letters ? tops.map(y => y - 9) : null;
+    const minY = placed.length ? Math.min(...placed.map(b => b.y)) - 18 : letters ? Math.min(0, ...letterY) - 18 : 0;
     const top = 16 + titleH + Math.max(0, -minY);
     const H = top + dataH + bottom;
     const Y = v => top + Yd(v);
@@ -195,6 +199,12 @@
       const v = valueOf(g.summary);
       if (!finite(v)) return;
       svg.appendChild(txt(X(i), top + labelAt(g.summary), fmtValue(v), { class: 'sc-value', 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600 }));
+    });
+
+    // ---- letters
+    if (letters) groups.forEach((g, i) => {
+      if (!letters[i]) return;
+      svg.appendChild(txt(X(i), top + letterY[i], letters[i], { class: 'sc-letter', 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700 }));
     });
 
     // ---- brackets
